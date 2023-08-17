@@ -105,7 +105,7 @@ class BaseCore(DaxSimDevice):
         # If kernel function defined via `kernel_from_string`, use `exec` to obtain the function
         # named `kernel_from_string_fn` (name fixed by `kernel_from_string`).
         if isinstance(embedded_function, str):
-            ctxt = {}  # type: ignore
+            ctxt: typing.Dict[str, typing.Any] = {}
             exec(embedded_function, ctxt)
             embedded_function = ctxt['kernel_from_string_fn']
 

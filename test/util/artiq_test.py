@@ -449,6 +449,7 @@ class ArtiqTestCase(unittest.TestCase):
 
 class DelayBuildTestCase(unittest.TestCase):
     def test_delay_build(self):
+        init_called = False
         build_called = False
         build_args = None
         build_kwargs = None
@@ -458,6 +459,11 @@ class DelayBuildTestCase(unittest.TestCase):
 
         class _OriginalTestExperiment(artiq.experiment.EnvExperiment):
             CLS_VAR = 1
+
+            def __init__(self, *args, **kwargs):
+                nonlocal init_called
+                init_called = True
+                super().__init__(*args, **kwargs)
 
             def build(self, *args, **kwargs):
                 nonlocal build_called, build_args, build_kwargs
@@ -491,6 +497,7 @@ class DelayBuildTestCase(unittest.TestCase):
         with dax.util.artiq.get_managers() as managers:
             # Build the experiment
             exp = _TestExperiment(managers, *args, **kwargs)
+            self.assertFalse(init_called)
             self.assertFalse(build_called)
             self.assertIsNone(build_args)
             self.assertIsNone(build_kwargs)
@@ -500,6 +507,7 @@ class DelayBuildTestCase(unittest.TestCase):
 
             # Prepare
             exp.prepare()
+            self.assertFalse(init_called)
             self.assertFalse(build_called)
             self.assertIsNone(build_args)
             self.assertIsNone(build_kwargs)
@@ -509,6 +517,7 @@ class DelayBuildTestCase(unittest.TestCase):
 
             # Run
             exp.run()
+            self.assertTrue(init_called)
             self.assertTrue(build_called)
             self.assertTupleEqual(build_args, args)
             self.assertDictEqual(build_kwargs, kwargs)

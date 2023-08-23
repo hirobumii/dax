@@ -462,6 +462,10 @@ class DaxHasSystem(DaxHasKey, abc.ABC):
         :param system_key: The unique system key, used for object identification
         :param kwargs: Keyword arguments forwarded to the :func:`build` function
         """
+        # Inheriting attributes if stand-alone instance of `DaxHasSystem` is created
+        if not isinstance(self, DaxSystem):
+            self._take_parent_key_attributes(managers_or_parent)
+            self._take_parent_core_attributes(managers_or_parent)
 
         # Call super, which will result in a call to build()
         super(DaxHasSystem, self).__init__(managers_or_parent, *args,

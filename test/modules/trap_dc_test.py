@@ -782,3 +782,14 @@ class TrapDcTestCase(dax.sim.test_case.PeekTestCase):
             for v, ch in zip(test_solution[0][0], test_solution[0][1]):
                 self.expect_close(s.trap_dc._zotino,
                                   f'v_out_{ch}', v, places=3)
+
+    def test_set_leds(self):
+        with temp_dir():
+            s = self._construct_env()
+            s.trap_dc.init()
+            self.expect(s.trap_dc._zotino, "led", "x")
+            for led in range(8):
+                delay_mu(1)
+                ref = 1 << led
+                s.trap_dc.set_leds(ref)
+                self.expect(s.trap_dc._zotino, "led", f"{ref:08b}")

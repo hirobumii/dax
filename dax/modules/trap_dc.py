@@ -884,6 +884,14 @@ class TrapDcModule(DaxModule):
             self._zotino.bus.write(val)
         self._zotino.load()
 
+    @kernel
+    def set_leds(self, leds: TInt32):
+        """ Sets the states of the 8 user LEDs on the Zotino.
+
+        :param leds: 8-bit word with LED state
+        """
+        self._zotino.set_leds(leds)
+
     @host_only
     def list_map_labels(self) -> typing.Sequence[str]:
         """Lists the labels that are in the map file

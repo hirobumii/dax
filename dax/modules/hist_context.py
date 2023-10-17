@@ -95,6 +95,7 @@ class HistogramContext(DaxModule, DataContextInterface):
     _state_probability_plot_key: str
     _state_parity_plot_key: str
     _plot_group: str
+    _state_detection_threshold: int
 
     def build(self, *,  # type: ignore[override]
               default_dataset_key: typing.Optional[str] = None,
@@ -560,7 +561,7 @@ class HistogramContext(DaxModule, DataContextInterface):
 
     @rpc(flags={'async'})
     def disable_mean_count_plot(self):  # type: () -> None
-        """Close the probability plot.
+        """Close the mean count plot.
 
         This function can only be called after the module is initialized.
         """

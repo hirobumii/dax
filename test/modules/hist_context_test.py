@@ -7,7 +7,6 @@ import h5py
 import artiq.coredevice
 
 from dax.experiment import *
-import dax.base.system
 import dax.util.matplotlib_backend  # noqa: F401
 from dax.modules.hist_context import HistogramContext, HistogramAnalyzer, HistogramContextError, DataBuffer
 from dax.interfaces.detection import DetectionInterface

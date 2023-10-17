@@ -221,7 +221,7 @@ class CoolContext(DaxModule):
         """
 
         # Set default arguments
-        kwargs.setdefault('x_label', 'Number of counts')
+        kwargs.setdefault('x_label', 'Number of cool counts')
         kwargs.setdefault('y_label', 'Frequency')
         kwargs.setdefault('title', f'RID {self._scheduler.rid}')
         # Plot
@@ -237,8 +237,8 @@ class CoolContext(DaxModule):
         """
 
         # Set defaults
-        kwargs.setdefault('y_label', 'Mean counts')
-        kwargs.setdefault('sliding_window', 200)
+        kwargs.setdefault('y_label', 'Mean cool counts')
+        kwargs.setdefault('title', f'RID {self._scheduler.rid}')
         # Plot
         self._ccb.plot_xy_multi(self.MEAN_COUNT_PLOT_NAME, self._mean_count_plot_key,
                                 error=self._stdev_count_plot_key, group=self._plot_group, **kwargs)

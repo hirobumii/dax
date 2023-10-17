@@ -41,6 +41,8 @@
 
         checkInputs = with python3Packages; [ pytestCheckHook ];
 
+        dontWrapQtApps = true;
+
         condaDependencies = [
           "python>=3.7"
           "trap-dac-utils"

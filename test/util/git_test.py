@@ -9,6 +9,8 @@ import pygit2
 import dax.util.git
 import dax.util.output
 
+from test.environment import CONDA_ENV, CI_ENABLED
+
 
 class GitTestCase(unittest.TestCase):
 
@@ -18,6 +20,8 @@ class GitTestCase(unittest.TestCase):
         with self.assertRaises(module.NotInRepositoryError):
             module.get_repository_info()
 
+    # This test does not work well when using the mambaorg/micromamba docker image
+    @unittest.skipIf(CONDA_ENV and CI_ENABLED, 'Skipping test in CI Conda environment')
     def test_repo_info(self):
         self.assertIsInstance(dax.util.git._REPO_INFO, (tuple, type(None)), 'Unexpected type for repo info')
 

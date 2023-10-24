@@ -4,7 +4,7 @@ __all__ = ['NIX_ENV', 'CONDA_ENV', 'CI_ENABLED', 'HW_TEST_ENABLED']
 
 
 def _str_to_bool(s: str) -> bool:
-    if s in {'y', 'yes', 't', 'true', 'on', '1'}:
+    if s in {'y', 'yes', 't', 'true', 'on', '1', '2'}:
         return True
     elif s in {'n', 'no', 'f', 'false', 'off', '0'}:
         return False
@@ -15,7 +15,7 @@ def _str_to_bool(s: str) -> bool:
 NIX_ENV: bool = bool(os.getenv('NIX_STORE')) or 'nixos/nix' in os.getenv('CI_JOB_IMAGE', '')
 """True if we are in a Nix shell or in a CI environment with a ``nixos/nix`` docker image."""
 
-CONDA_ENV: bool = bool(os.getenv('CONDA_DEFAULT_ENV'))
+CONDA_ENV: bool = bool(_str_to_bool(os.getenv('CONDA_SHLVL', '0')))
 """True if we are in a Conda environment."""
 
 CI_ENABLED: bool = bool(_str_to_bool(os.getenv('GITLAB_CI', '0')))  # Only GitLab CI

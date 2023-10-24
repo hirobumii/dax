@@ -2,6 +2,7 @@ import unittest
 import importlib
 import typing
 import os
+import pathlib
 
 import pygit2
 
@@ -22,14 +23,15 @@ class GitTestCase(unittest.TestCase):
 
         # Discover repo path
         # noinspection PyCallingNonCallable
-        path = pygit2.discover_repository(os.getcwd())
+        discovered_path = pygit2.discover_repository(os.getcwd())
 
-        if path is None:
+        if discovered_path is None:
             # Skip remaining tests
             self._test_not_in_repo()
             self.skipTest('CWD currently not in a Git repo')
 
         # Reference repo
+        path = pathlib.Path(discovered_path).absolute()
         repo = pygit2.Repository(path)
         # Get repo info, should not raise an exception
         repo_info = dax.util.git.get_repository_info()
@@ -40,8 +42,8 @@ class GitTestCase(unittest.TestCase):
         self.assertIsInstance(repo_info.dirty, bool)
 
         # Check values
-        self.assertTrue(path.endswith('.git/'))
-        self.assertEqual(repo_info.path, str(path)[:-5], 'Git path did not match reference')
+        self.assertEqual(path.name, '.git')
+        self.assertEqual(repo_info.path, str(path.parent), 'Git path did not match reference')
         self.assertEqual(repo_info.commit, '' if repo.is_empty else str(pygit2.Repository(path).head.target.hex),
                          'Git commit hash did not match reference')
 

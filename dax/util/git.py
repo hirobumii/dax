@@ -1,5 +1,7 @@
 import os
+import pathlib
 import typing
+
 import pygit2
 
 __all__ = ['RepositoryInfo', 'in_repository', 'NotInRepositoryError', 'get_repository_info']
@@ -24,16 +26,16 @@ def _load() -> typing.Optional[RepositoryInfo]:
     # Discover repository path of current working directory, also looks in parent directories
     try:
         # noinspection PyCallingNonCallable
-        path = pygit2.discover_repository(os.getcwd())
-        if path is not None:
+        discovered_path = pygit2.discover_repository(os.getcwd())
+        if discovered_path is not None:
             # Obtain the repository object
+            path = pathlib.Path()  # Use pathlib to normalize path
             repo = pygit2.Repository(path)
             commit = '' if repo.is_empty else str(repo.head.target.hex)
             # Check if the repository is dirty
             dirty = any(s not in {pygit2.GIT_STATUS_CURRENT, pygit2.GIT_STATUS_IGNORED} for s in repo.status().values())
             # Return results
-            parent_path = str(path).rsplit('.git')[0]  # Strip off ".git"
-            return RepositoryInfo(parent_path, commit, dirty)
+            return RepositoryInfo(str(path.parent.absolute()), commit, dirty)
     except pygit2.GitError:
         pass
 

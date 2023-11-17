@@ -14,7 +14,7 @@ dependencies:
   - pyvcd
   - natsort
   - pygit2
-  - matplotlib
+  - matplotlib<3.8 # Limit version to prevent mypy errors when checking with python_version=3.7
   - python-graphviz
   - h5py
   - networkx

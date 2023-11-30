@@ -228,6 +228,16 @@ class TrapRfTestCase(dax.sim.test_case.PeekTestCase):
                 self.env.trap_rf.safety_ramp_down()
                 self.assertFalse(self.env.trap_rf.is_enabled(), 'Trap RF enabled flag not set correctly')
 
+    def test_get_freq_fallback(self):
+        with self.assertRaises(KeyError):
+            self.env.trap_rf.get_freq()
+        self.assertEqual(self.env.trap_rf.get_freq(fallback=True), self.env.trap_rf.get_resonance_freq())
+
+    def test_get_amp_fallback(self):
+        with self.assertRaises(KeyError):
+            self.env.trap_rf.get_amp()
+        self.assertEqual(self.env.trap_rf.get_amp(fallback=True), self.env.trap_rf.db_to_dbm(self.env.trap_rf._MIN_AMP))
+
     def test_get_functions(self):
         self.assertEqual(self.env.trap_rf.get_max_amp(), self.env.trap_rf.db_to_dbm(self.env.trap_rf._MAX_AMP))
         self.assertEqual(self.env.trap_rf.get_ramp_slope(), self.env.trap_rf._default_ramp_slope)

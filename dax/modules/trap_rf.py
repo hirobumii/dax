@@ -53,6 +53,8 @@ class TrapRfModule(DaxModule):
     """Constant attenuation value in machine units (att is fixed such that we can do conversion between dB and dBm)."""
     _RAMP_STEP_PERIOD: float = 1.0 * ms
     """Ramp step period (i.e. delay between two ramp steps)."""
+    _DEFAULT_RAMP_COMPRESSION: bool = False
+    """Default ramp compression flag value."""
 
     _default_resonance_freq: float
     _default_resonance_diff: float
@@ -115,7 +117,7 @@ class TrapRfModule(DaxModule):
         self._resonance_freq = self.get_dataset_sys(self._RESONANCE_FREQ_KEY, self._default_resonance_freq)
         self._resonance_diff = self.get_dataset_sys(self._RESONANCE_DIFF_KEY, self._default_resonance_diff)
         self._ramp_slope = self.get_dataset_sys(self._RAMP_SLOPE_KEY, self._default_ramp_slope)
-        self._ramp_compression = self.get_dataset_sys(self._RAMP_COMPRESSION_KEY, False)
+        self._ramp_compression = self.get_dataset_sys(self._RAMP_COMPRESSION_KEY, self._DEFAULT_RAMP_COMPRESSION)
         self._max_amp = self.get_dataset_sys(self._MAX_AMP_KEY, self._MAX_AMP)
 
     @host_only
@@ -442,6 +444,65 @@ class TrapRfModule(DaxModule):
         # Can raise a KeyError if the key was not set before, which means the state is ambiguous
         enabled: bool = self.get_dataset_sys(self._ENABLED_KEY)  # Helps the type checker
         return enabled
+
+    @host_only
+    def get_resonance_freq(self) -> float:
+        """Get the resonance frequency.
+
+        Safe to call during :func:`build`.
+
+        :return: The stored resonance frequency or the default
+        """
+        freq: float  # Helps the type checker
+        freq = self.get_dataset_sys(self._RESONANCE_FREQ_KEY, fallback=self._default_resonance_freq)
+        return freq
+
+    @host_only
+    def get_resonance_diff(self) -> float:
+        """Get the resonance diff.
+
+        Safe to call during :func:`build`.
+
+        :return: The stored resonance diff or the default
+        """
+        diff: float  # Helps the type checker
+        diff = self.get_dataset_sys(self._RESONANCE_DIFF_KEY, fallback=self._default_resonance_diff)
+        return diff
+
+    @host_only
+    def get_max_amp(self) -> float:
+        """Get the maximum amplitude.
+
+        Safe to call during :func:`build`.
+
+        :return: The stored maximum amplitude or the default in dBm
+        """
+        amp: float = self.get_dataset_sys(self._MAX_AMP_KEY, fallback=self._MAX_AMP)  # Helps the type checker
+        return self.db_to_dbm(amp)
+
+    @host_only
+    def get_ramp_slope(self) -> float:
+        """Get the ramp slope.
+
+        Safe to call during :func:`build`.
+
+        :return: The stored ramp slope or the default
+        """
+        slope: float  # Helps the type checker
+        slope = self.get_dataset_sys(self._RAMP_SLOPE_KEY, fallback=self._default_ramp_slope)
+        return slope
+
+    @host_only
+    def get_ramp_compression(self) -> bool:
+        """Get the ramp compression flag.
+
+        Safe to call during :func:`build`.
+
+        :return: The stored ramp compression flag or the default
+        """
+        compression: bool  # Helps the type checker
+        compression = self.get_dataset_sys(self._RAMP_COMPRESSION_KEY, fallback=self._DEFAULT_RAMP_COMPRESSION)
+        return compression
 
     @host_only
     def update_resonance_freq(self, freq: float) -> None:

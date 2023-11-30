@@ -78,7 +78,7 @@ class TrapRfModule(DaxModule):
         :param key: The key of the DDS device
         :param default_resonance_freq: Default resonance frequency, used to calculate the allowed frequency range
         :param default_resonance_diff: Default allowed resonance frequency difference (both positive and negative)
-        :param default_ramp_slope: Default ramp slope in dBm/second
+        :param default_ramp_slope: Default ramp slope in dB/second
         :param ramp_cutoff: Ramp cutoff: below this value we can switch amplitude freely
         """
         assert isinstance(default_resonance_freq, float)
@@ -88,13 +88,13 @@ class TrapRfModule(DaxModule):
         assert isinstance(default_ramp_slope, float)
         assert default_ramp_slope > 0 * Hz
         assert isinstance(ramp_cutoff, float)
-        assert ramp_cutoff <= 0.0 * dB, 'Ramp cutoff can not be greater than 0 dB'
+        assert ramp_cutoff <= 0.0 * dB, 'Ramp cutoff cannot be greater than 0 dB'
 
         # Check class variables
-        assert self._MAX_AMP <= 0.0 * dB, 'Maximum amplitude can not be more than 0 dB'
+        assert self._MAX_AMP <= 0.0 * dB, 'Maximum amplitude cannot be more than 0 dB'
         assert self._MIN_AMP < self._MAX_AMP, 'Minimum amplitude must be less than the maximum amplitude'
         assert 0x00 <= self._ATT_MU <= 0xff, 'Invalid attenuation value'
-        assert self._RAMP_STEP_PERIOD >= 1.0 * ms, 'Ramp step period can not be too small (it provides slack)'
+        assert self._RAMP_STEP_PERIOD >= 1.0 * ms, 'Ramp step period cannot be too small (it provides slack)'
         self.update_kernel_invariants('_CACHE_LAST_ASF_KEY', '_ATT_MU', '_RAMP_STEP_PERIOD')
 
         # Store attributes
@@ -179,12 +179,12 @@ class TrapRfModule(DaxModule):
         # Obtain last amplitude (assume lowest amplitude if none was available)
         last_amp: float = self.get_dataset_sys(self._LAST_AMP_KEY, self._MIN_AMP)
         assert isinstance(last_amp, float), 'Expected type float for last amplitude'
-        assert last_amp <= self._MAX_AMP, 'Amplitude can not be greater than the maximum valid amplitude'
+        assert last_amp <= self._MAX_AMP, 'Amplitude cannot be greater than the maximum valid amplitude'
         self.logger.debug(f'Ramp trap RF, last amplitude: {last_amp:f} dB')
 
         # Decide initial amplitude
         init_amp: float = self._MIN_AMP if boot else last_amp
-        assert init_amp <= self._MAX_AMP, 'Amplitude can not be greater than the maximum valid amplitude'
+        assert init_amp <= self._MAX_AMP, 'Amplitude cannot be greater than the maximum valid amplitude'
         self.logger.debug(f'Ramp trap RF, initial amplitude: {init_amp:f} dB')
 
         # Decide the number of steps we need to get from the initial to the target amp
@@ -199,23 +199,23 @@ class TrapRfModule(DaxModule):
         amp_filter = amp_list >= self._ramp_cutoff
         amp_filter[-1] = True  # The last value (target amp) should always remain
         amp_list = amp_list[amp_filter]
-        assert len(amp_list) > 0, 'Length of the amp list can not be zero'
+        assert len(amp_list) > 0, 'Length of the amp list cannot be zero'
         assert amp_list[-1] == amp, 'The last value in the amp list was not the target amplitude'
-        assert max(amp_list) <= self._MAX_AMP, 'Amplitude can not be greater than the maximum valid amplitude'
+        assert max(amp_list) <= self._MAX_AMP, 'Amplitude cannot be greater than the maximum valid amplitude'
         self.logger.debug(f'Ramp trap RF, generating ramp from {amp_list[0]:f} to {amp_list[-1]:f} dB')
 
         # Transform values to DDS amplitude scale
         amp_scale_list = np.power(10.0, (amp_list / 20))  # type: ignore
         assert isinstance(amp_scale_list, np.ndarray)  # To help the type checker
-        assert amp_scale_list.max() <= 1.0, 'Amplitude scale can not be greater than 1.0'
-        assert amp_scale_list.max() >= 0.0, 'Amplitude scale can not be less than 0.0'
+        assert amp_scale_list.max() <= 1.0, 'Amplitude scale cannot be greater than 1.0'
+        assert amp_scale_list.max() >= 0.0, 'Amplitude scale cannot be less than 0.0'
 
         # Transform amplitudes to machine units (ASF)
         asf_list = np.vectorize(self._trap_rf.amplitude_to_asf)(amp_scale_list)
         if self._ramp_compression:
             # Compress the list of values for efficiency, potentially speeds up ramping by removing values
             asf_list = np.asarray([k for k, _ in itertools.groupby(asf_list)], dtype=np.int32)
-            assert len(asf_list) > 0, 'Length of the asf list can not be zero'
+            assert len(asf_list) > 0, 'Length of the asf list cannot be zero'
         if init_amp >= self._ramp_cutoff and asf_list[0] != last_asf:
             raise RuntimeError('First ASF of ramp does not match last cached value, '
                                'use safety ramp down to return to a consistent state')
@@ -312,8 +312,8 @@ class TrapRfModule(DaxModule):
         self.logger.debug(f'Safety ramp down trap RF, system boot detected: {boot}')
 
         if boot:
-            # If the device was just booted, we can not perform a safety ramp down
-            self.logger.warning('Can not perform safety ramp down, no cached amplitude found')
+            # If the device was just booted, we cannot perform a safety ramp down
+            self.logger.warning('cannot perform safety ramp down, no cached amplitude found')
             return
 
         try:
@@ -335,7 +335,7 @@ class TrapRfModule(DaxModule):
 
         # Decide the number of steps we need
         num_steps: int = (last_asf[0] - asf) + 1
-        num_steps = max(num_steps, 2)  # We can not have less than two steps
+        num_steps = max(num_steps, 2)  # We cannot have less than two steps
         assert num_steps >= 2, 'Number of steps must be at least 2'
 
         # Create ASF list
@@ -367,7 +367,7 @@ class TrapRfModule(DaxModule):
         # Convert value
         amplitude -= 10.0
         # Basic value checks which do not rely on system datasets
-        assert amplitude <= self._MAX_AMP, 'Amplitude can not be greater than the maximum valid amplitude'
+        assert amplitude <= self._MAX_AMP, 'Amplitude cannot be greater than the maximum valid amplitude'
         # Return value
         return amplitude
 
@@ -381,7 +381,7 @@ class TrapRfModule(DaxModule):
         """
         assert isinstance(amplitude, float), 'Amplitude must be of type float'
         # Basic value checks which do not rely on system datasets
-        assert amplitude <= self._MAX_AMP, 'Amplitude can not be greater than the maximum valid amplitude'
+        assert amplitude <= self._MAX_AMP, 'Amplitude cannot be greater than the maximum valid amplitude'
         # Convert value
         amplitude += 10.0
         # Return value
@@ -390,7 +390,7 @@ class TrapRfModule(DaxModule):
     """Helper functions"""
 
     @host_only
-    def get_amp(self) -> float:
+    def get_amp(self, *, fallback: bool = False) -> float:
         """Get the last registered trap RF amplitude in dBm.
 
         The key for the last trap RF amplitude is private for safety reasons.
@@ -399,13 +399,16 @@ class TrapRfModule(DaxModule):
         Note: This value represents the last registered value and there is no guarantee that
         this is the actual current value at the device level.
 
+        :param fallback: Allow fallback on the minimum value if no amplitude is available
         :return: Last trap RF amplitude in dBm
         :raises KeyError: Raised if no previous value was available
         """
-        return self.db_to_dbm(self.get_dataset_sys(self._LAST_AMP_KEY))
+        assert isinstance(fallback, bool), 'Fallback flag must be a bool'
+        return self.db_to_dbm(self.get_dataset_sys(self._LAST_AMP_KEY,
+                                                   fallback=self._MIN_AMP if fallback else NoDefault))
 
     @host_only
-    def get_freq(self) -> float:
+    def get_freq(self, *, fallback: bool = False) -> float:
         """Get the last registered trap RF frequency.
 
         The key for the last trap RF frequency is private for safety reasons.
@@ -414,10 +417,14 @@ class TrapRfModule(DaxModule):
         Note: This value represents the last registered value and there is no guarantee that
         this is the actual current value at the device level.
 
+        :param fallback: Allow fallback on the resonance frequency if none is available
         :return: Last trap RF frequency
         :raises KeyError: Raised if no previous value was available
         """
-        freq: float = self.get_dataset_sys(self._LAST_FREQ_KEY)  # Helps the type checker
+        assert isinstance(fallback, bool), 'Fallback flag must be a bool'
+        freq: float  # Helps the type checker
+        freq = self.get_dataset_sys(self._LAST_FREQ_KEY,
+                                    fallback=self.get_resonance_freq() if fallback else NoDefault)
         return freq
 
     @host_only
@@ -486,7 +493,7 @@ class TrapRfModule(DaxModule):
 
         Safe to call during :func:`build`.
 
-        :return: The stored ramp slope or the default
+        :return: The stored ramp slope or the default in dB/s
         """
         slope: float  # Helps the type checker
         slope = self.get_dataset_sys(self._RAMP_SLOPE_KEY, fallback=self._default_ramp_slope)
@@ -539,7 +546,7 @@ class TrapRfModule(DaxModule):
     def update_ramp_slope(self, slope: float) -> None:
         """Update ramp slope.
 
-        :param slope: Ramp slope in dB
+        :param slope: Ramp slope in dB/s
         """
         assert isinstance(slope, float)
         assert slope > 0.0 * dB

@@ -72,6 +72,7 @@ A collection of utilities that might be handy for any ARTIQ project.
 
 ## Resources
 
+- [Home page](https://gitlab.com/duke-artiq/dax)
 - [Wiki](https://gitlab.com/duke-artiq/dax/-/wikis/home)
 - [API reference](https://duke-artiq.gitlab.io/dax/)
 - [DAX example project](https://gitlab.com/duke-artiq/dax-example)
@@ -139,8 +140,11 @@ pytest
 
 ## Main contributors
 
-- Leon Riesebos (formerly Duke University)
+- Leon Riesebos (formerly Duke University, Duke email not active anymore)
 - Brad Bondurant (Duke University)
+
+To get in touch, please use the Matrix chat linked on the [DAX home page](https://gitlab.com/duke-artiq/dax)
+or reach out to contributors directly using a commit email address.
 
 ## Publications
 

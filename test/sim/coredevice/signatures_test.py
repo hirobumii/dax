@@ -10,9 +10,9 @@ import artiq.coredevice.core
 import artiq.coredevice.dma  # type: ignore[import]
 import artiq.coredevice.edge_counter
 import artiq.coredevice.phaser  # type: ignore[import]
-import artiq.coredevice.spi2  # type: ignore[import]
-import artiq.coredevice.ttl  # type: ignore[import]
-import artiq.coredevice.urukul  # type: ignore[import]
+import artiq.coredevice.spi2
+import artiq.coredevice.ttl
+import artiq.coredevice.urukul
 import artiq.coredevice.zotino  # type: ignore[import]
 
 import dax.sim.coredevice.ad53xx

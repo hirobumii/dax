@@ -1,6 +1,7 @@
+import typing
 import numpy as np
 
-import artiq.coredevice.ttl  # type: ignore[import]
+import artiq.coredevice.ttl
 
 from dax.experiment import *
 
@@ -11,6 +12,7 @@ class LedModule(DaxModule):
     """Module to control user LED's."""
 
     _init_kernel: bool
+    led: typing.List[artiq.coredevice.ttl.TTLOut]
 
     def build(self, *leds: str, init_kernel: bool = False) -> None:  # type: ignore[override]
         """Build the LED module.

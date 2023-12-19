@@ -39,11 +39,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1670448913,
-        "narHash": "sha256-ZCg7Rd5qpYl5Y8FEtLObnFRUiSJVZuSBdpa57SMVoNE=",
+        "lastModified": 1703022020,
+        "narHash": "sha256-gnstrFLQNtQO0Wfv5avxWflQBZPlrwCJumIwlkmO948=",
         "ref": "refs/heads/master",
-        "rev": "d592ccd1db4d9a97331d5397560d25b59c7820bb",
-        "revCount": 26,
+        "rev": "150e18d15f2d8e0e887b7fff55d02e62fb6df6e1",
+        "revCount": 31,
         "type": "git",
         "url": "https://gitlab.com/duke-artiq/artiq-stubs.git"
       },
@@ -63,11 +63,11 @@
         "src-pythonparser": "src-pythonparser"
       },
       "locked": {
-        "lastModified": 1685697692,
-        "narHash": "sha256-pUjG8wnKn1qFs6RHg8mBYJIg0OcmsL6ZKgwgQDiILZ4=",
+        "lastModified": 1695781625,
+        "narHash": "sha256-zv8A0Mz2hIYLfD78GxLgXpOkTgnt/kT6rGWzP6NkXkM=",
         "ref": "release-7",
-        "rev": "ff976754cf41108d43f7b34c32a0ac4e165b8647",
-        "revCount": 8173,
+        "rev": "cc81464f53a02cb41d7b4f9efae75f815c63ea4d",
+        "revCount": 8185,
         "type": "git",
         "url": "https://github.com/m-labs/artiq"
       },
@@ -115,11 +115,11 @@
     "mozilla-overlay": {
       "flake": false,
       "locked": {
-        "lastModified": 1684487559,
-        "narHash": "sha256-SZcJEM+NnLr8ctzeQf1BGAqBHzJ3jn+tdSeO7lszIJc=",
+        "lastModified": 1687771476,
+        "narHash": "sha256-TSpqz6qYVRoqkEdOCawEQ4/cWt/4pracmvw17HK1tgE=",
         "owner": "mozilla",
         "repo": "nixpkgs-mozilla",
-        "rev": "e6ca26fe8b9df914d4567604e426fbc185d9ef3e",
+        "rev": "3a44b8783514e7d6db4b63df96071b6c2b014b07",
         "type": "github"
       },
       "original": {
@@ -130,11 +130,11 @@
     },
     "nixpkgs": {
       "locked": {
-        "lastModified": 1682600000,
-        "narHash": "sha256-ha4BehR1dh8EnXSoE1m/wyyYVvHI9txjW4w5/oxsW5Y=",
+        "lastModified": 1685573264,
+        "narHash": "sha256-Zffu01pONhs/pqH07cjlF10NnMDLok8ix5Uk4rhOnZQ=",
         "owner": "NixOS",
         "repo": "nixpkgs",
-        "rev": "50fc86b75d2744e1ab3837ef74b53f103a9b55a0",
+        "rev": "380be19fbd2d9079f677978361792cb25e8a3635",
         "type": "github"
       },
       "original": {
@@ -168,11 +168,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1685094262,
-        "narHash": "sha256-7DvbdTUYP7PbhZClT/tob66iMV95v7124RynMpPc5VA=",
+        "lastModified": 1685540542,
+        "narHash": "sha256-wQJwL3xc6QVQbiJrt71/Z9tp4Eq1yqdGddcEiv7sPCw=",
         "owner": "m-labs",
         "repo": "sipyco",
-        "rev": "f1f0fc1d3071c5a6ba6dd613b54bb4176ad1e8dc",
+        "rev": "f5bf2ba875340a31a135aea14ad184575ca800ac",
         "type": "github"
       },
       "original": {
@@ -238,11 +238,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1683582901,
-        "narHash": "sha256-+5k6RVNlQf10XieTH6Viwy7jKMbiMaxB9lYbZIwnvA0=",
+        "lastModified": 1696963106,
+        "narHash": "sha256-mXJxtVsQlEl5jpCVUQdXDpCNmKu+oUirQS1j25XmOEw=",
         "ref": "refs/heads/master",
-        "rev": "e87064de6edc49237e09968fbd004d08e877b4a5",
-        "revCount": 283,
+        "rev": "e90838fad18de2e706d0ead5d86652e6ed9fb834",
+        "revCount": 285,
         "type": "git",
         "url": "https://gitlab.com/duke-artiq/trap-dac-utils.git"
       },

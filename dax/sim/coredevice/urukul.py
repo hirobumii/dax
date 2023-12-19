@@ -67,6 +67,8 @@ class _RegIOUpdate:
 
 class CPLD(DaxSimDevice):
 
+    att_reg: np.int32
+
     def __init__(self, dmgr, spi_device,
                  io_update_device=None, clk_div=0, rf_sw=0, refclk=125e6, att=0x00000000, **kwargs):
         # Call super

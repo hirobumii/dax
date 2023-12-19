@@ -1,7 +1,7 @@
 import typing
 import numpy as np
 
-import artiq.coredevice.ttl  # type: ignore[import]
+import artiq.coredevice.ttl
 
 from dax.experiment import *
 import dax.util.units
@@ -29,6 +29,7 @@ class RtioBenchmarkModule(DaxModule):
     _dma_burst_name: str
     _max_burst: int
     _init_kernel: bool
+    ttl_out: typing.Union[artiq.coredevice.ttl.TTLOut, artiq.coredevice.ttl.TTLInOut]
 
     def build(self, *,  # type: ignore[override]
               ttl_out: str, dma: bool = False, max_burst: int = 10000, init_kernel: bool = True) -> None:
@@ -694,6 +695,8 @@ class RtioLoopBenchmarkModule(RtioBenchmarkModule):
 
     EDGE_DELAY: typing.ClassVar[float] = 1 * us
     """Fixed edge delay time."""
+
+    ttl_in: artiq.coredevice.ttl.TTLInOut
 
     def build(self, *, ttl_in: str, **kwargs: typing.Any) -> None:  # type: ignore[override]
         """Build the RTIO loop benchmark module.

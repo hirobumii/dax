@@ -1,6 +1,6 @@
 import random
 
-import artiq.coredevice.ttl  # type: ignore[import]
+import artiq.coredevice.ttl
 
 from dax.experiment import *
 import dax.sim.test_case

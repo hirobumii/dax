@@ -69,10 +69,11 @@ class _Environment(HasEnvironment):
 
 class UrukulPeekTestCase(dax.sim.test_case.PeekTestCase):
     SEED = None
+    DEVICE_DB = _DEVICE_DB
 
     def setUp(self) -> None:
         self.rng = random.Random(self.SEED)
-        self.env = self.construct_env(_Environment, device_db=_DEVICE_DB)
+        self.env = self.construct_env(_Environment, device_db=self.DEVICE_DB)
 
     def test_init(self):
         self.expect(self.env.dut, 'init', 'x')
@@ -118,6 +119,12 @@ class UrukulPeekTestCase(dax.sim.test_case.PeekTestCase):
             self.assertEqual(self.env.dut.get_att_mu(), self.env.dut.att_reg)
             self.expect(self.env.dut, f'att_{c}', a)
 
+    def test_io_rst(self):
+        self.env.dut.init()
+        cfg_reg = self.env.dut.cfg_reg
+        self.env.dut.io_rst()
+        self.assertEqual(cfg_reg, self.env.dut.cfg_reg)
+
     def test_cfg_sw(self):
         self.expect(self.env.dut, 'sw', 'x')
         ref = '0001000'
@@ -141,8 +148,9 @@ class UrukulPeekTestCase(dax.sim.test_case.PeekTestCase):
 
     def test_set_profile(self):
         self.expect(self.env.dut, 'profile', 'x')
-        self.env.dut.set_profile(dax.sim.coredevice.urukul.DEFAULT_PROFILE)
-        self.expect(self.env.dut, 'profile', dax.sim.coredevice.urukul.DEFAULT_PROFILE)
+        for p in range(dax.sim.coredevice.urukul.NUM_PROFILES):
+            self.env.dut.set_profile(p)
+            self.expect(self.env.dut, 'profile', p)
 
     def test_io_update_notify(self):
         notified = 0
@@ -154,6 +162,22 @@ class UrukulPeekTestCase(dax.sim.test_case.PeekTestCase):
         self.env.dut.io_update.pulse_subscribe(fn)
         self.assertEqual(notified, 0)
         self.env.dut.io_update.pulse(1 * us)
+        self.assertEqual(notified, 1)
+
+    def test_profile_notify(self):
+        notified = 0
+        ref_profile = 3
+
+        def fn(profile):
+            nonlocal notified
+            notified += 1
+            self.assertEqual(profile, ref_profile)
+
+        self.env.dut.profile_subscribe(fn)
+        self.assertEqual(notified, 0)
+        self.env.dut.set_profile(dax.sim.coredevice.urukul.DEFAULT_PROFILE)
+        self.assertEqual(notified, 0)
+        self.env.dut.set_profile(ref_profile)
         self.assertEqual(notified, 1)
 
 
@@ -185,17 +209,60 @@ class UrukulRegIOUpdatePeekTestCase(UrukulPeekTestCase):
     }
 
 
+class UrukulSyncDevicePeekTestCase(UrukulPeekTestCase):
+    DEVICE_DB = {
+        'core': {
+            'type': 'local',
+            'module': 'artiq.coredevice.core',
+            'class': 'Core',
+            'arguments': {'host': None, 'ref_period': 1e-9}
+        },
+        'spi_urukul0': {
+            'type': 'local',
+            'module': 'artiq.coredevice.spi2',
+            'class': 'SPIMaster',
+        },
+        'ttl_urukul0_sync': {
+            "type": "local",
+            "module": "artiq.coredevice.ttl",
+            "class": "TTLClockGen",
+            "arguments": {"channel": 0x00001d, "acc_width": 4}
+        },
+        'ttl_urukul0_io_update': {
+            "type": "local",
+            "module": "artiq.coredevice.ttl",
+            "class": "TTLOut",
+            "arguments": {"channel": 0x00001e}
+        },
+        "dut": {
+            "type": "local",
+            "module": "artiq.coredevice.urukul",
+            "class": "CPLD",
+            "arguments": {
+                "spi_device": "spi_urukul0",
+                "sync_device": "ttl_urukul0_sync",
+                "io_update_device": "ttl_urukul0_io_update",
+                "refclk": 1000000000.0,
+                "clk_sel": 2
+            }
+        },
+    }
+
+
 class CompileTestCase(compile_testcase.CoredeviceCompileTestCase):
     DEVICE_CLASS = dax.sim.coredevice.urukul.CPLD
     DEVICE_KWARGS = {
         "spi_device": "spi_urukul1",
     }
     FN_KWARGS = {
+        'cfg_write': {'cfg': 0},
         'cfg_sw': {'channel': 0, 'on': True},
         'cfg_switches': {'state': 0x0},
         'set_att_mu': {'channel': 0, 'att': 0},
         'set_all_att_mu': {'att_reg': 0},
         'set_att': {'channel': 0, 'att': 0.0},
+        'set_profile': {'profile': 3},
+        'set_sync_div': {'div': 2},
     }
     if ARTIQ_MAJOR_VERSION >= 7:
         FN_KWARGS.update({

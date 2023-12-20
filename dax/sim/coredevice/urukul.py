@@ -11,7 +11,7 @@ from artiq.language.units import us, ms, dB
 from artiq.language.types import TInt32, TFloat, TBool
 from artiq.coredevice.urukul import (
     urukul_cfg, urukul_sta_proto_rev,
-    CFG_RST, CFG_IO_RST, CFG_RF_SW, CFG_PROFILE, STA_PROTO_REV, STA_PROTO_REV_MATCH,
+    CFG_RST, CFG_IO_RST, CFG_RF_SW, CFG_PROFILE, STA_PROTO_REV, STA_PROTO_REV_MATCH, STA_PLL_LOCK,
     _DummySync,
 )
 
@@ -148,8 +148,8 @@ class CPLD(DaxSimDevice):
 
     @kernel
     def sta_read(self) -> TInt32:
-        # Only returns PROTO_REV at this moment
-        return (STA_PROTO_REV_MATCH << STA_PROTO_REV)
+        # Only returns PROTO_REV and PLL_LOCK at this moment
+        return (STA_PROTO_REV_MATCH << STA_PROTO_REV) | (0xF << STA_PLL_LOCK)
 
     # noinspection PyUnusedLocal
     @kernel

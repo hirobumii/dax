@@ -1,6 +1,6 @@
 import typing
 
-import artiq.coredevice.urukul  # type: ignore[import]
+import artiq.coredevice.urukul
 import artiq.coredevice.ad9910  # type: ignore[import]
 import artiq.coredevice.ad9912  # type: ignore[import]
 import artiq.coredevice.suservo  # type: ignore[import]

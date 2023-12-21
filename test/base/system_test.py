@@ -7,7 +7,7 @@ from unittest.mock import Mock, call
 
 from artiq.experiment import HasEnvironment, Experiment
 import artiq.coredevice.edge_counter
-import artiq.coredevice.ttl  # type: ignore[import]
+import artiq.coredevice.ttl
 import artiq.coredevice.core
 from artiq import __version__ as _artiq_version
 

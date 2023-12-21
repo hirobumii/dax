@@ -6,7 +6,7 @@
 
 import typing
 
-from artiq.coredevice.spi2 import SPIMaster as _SPIMaster  # type: ignore[import]
+from artiq.coredevice.spi2 import SPIMaster as _SPIMaster
 from artiq.language.core import kernel, rpc, host_only, delay_mu
 from artiq.language.types import TNone, TInt32
 
@@ -14,7 +14,7 @@ from dax.sim.device import DaxSimDevice
 from dax.sim.signal import get_signal_manager
 
 
-class SPIMaster(DaxSimDevice, _SPIMaster):
+class SPIMaster(DaxSimDevice, _SPIMaster):  # type: ignore[misc]
     """Wraps calls to ARTIQ SPI devices."""
 
     _set_config_mu_subscribers: typing.List[typing.Callable[[int, int, int, int], typing.Any]]

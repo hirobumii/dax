@@ -36,9 +36,8 @@ _DEVICE_DB = {
             "spi_device": "spi_urukul1",
             "sync_device": None,
             "io_update_device": "io_update",
-            "refclk": 1e9,
-            "clk_sel": 1,
-            "clk_div": 3
+            "refclk": 125000000.0,
+            "clk_sel": 0,
         }
     },
     "dut": {
@@ -46,8 +45,8 @@ _DEVICE_DB = {
         "module": "artiq.coredevice.ad9912",
         "class": "AD9912",
         "arguments": {
-            "pll_n": 4,
-            "chip_select": 5,
+            "pll_n": 8,
+            "chip_select": 4,
             "cpld_device": "cpld",
         }
     },
@@ -81,19 +80,27 @@ class AD9912TestCase(dax.sim.test_case.PeekTestCase):
         self._test_uninitialized()
         for _ in range(_NUM_SAMPLES):
             f = self.rng.uniform(0 * MHz, 400 * MHz)
-            p = self.rng.uniform(0.0, 0.99)
+            p = self.rng.uniform(0.0, 1.0)
             self.env.dut.set_mu(self.env.dut.frequency_to_ftw(f), self.env.dut.turns_to_pow(p))
-            self.expect_close(self.env.dut, 'freq', f, places=1)
-            self.expect_close(self.env.dut, 'phase', p, places=3)
+            self.expect_close(self.env.dut, 'freq', f, places=4)
+            self.expect_close(self.env.dut, 'phase', p, places=4)
 
     def test_set(self):
         self._test_uninitialized()
         for _ in range(_NUM_SAMPLES):
             f = self.rng.uniform(0 * MHz, 400 * MHz)
-            p = self.rng.uniform(0.0, 0.99)
+            p = self.rng.uniform(0.0, 1.0)
             self.env.dut.set(f, phase=p)
-            self.expect(self.env.dut, 'freq', f)
-            self.expect(self.env.dut, 'phase', p)
+            self.expect_close(self.env.dut, 'freq', f, places=4)
+            self.expect_close(self.env.dut, 'phase', p, places=4)
+
+    def test_set_phase_overflow(self):
+        self._test_uninitialized()
+        f = 100 * MHz
+        for p in [1.5, 2.0, -1.0]:
+            self.env.dut.set(f, phase=p)
+            self.expect_close(self.env.dut, 'freq', f, places=4)
+            self.expect_close(self.env.dut, 'phase', abs(p % 1.0), places=4)
 
     def test_set_att(self):
         signal = f'att_{self.env.dut.chip_select - 4}'

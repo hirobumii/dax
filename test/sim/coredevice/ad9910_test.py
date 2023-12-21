@@ -128,6 +128,12 @@ class AD9910TestCase(dax.sim.test_case.PeekTestCase):
         self.assertEqual(self.env.dut2.sync_data.sync_delay_seed, -1)
         self.assertEqual(self.env.dut2.sync_data.io_update_delay, 0)
 
+    def test_power_down(self):
+        self._test_uninitialized()
+        for bits in range(1 << 4):
+            self.env.dut.power_down(bits)
+            self.expect(self.env.dut, 'power_down', f'{bits:04b}')
+
     def test_phase_mode_timing(self):
         self._test_uninitialized()
         self.env.dut.set_phase_mode(dax.sim.coredevice.ad9910.PHASE_MODE_ABSOLUTE)
@@ -333,6 +339,7 @@ class CompileTestCase(compile_testcase.CoredeviceCompileTestCase):
         'pll_en': 0,
     }
     FN_KWARGS = {
+        'power_down': {'bits': 0},
         'set_phase_mode': {'phase_mode': 0},
         'write_ram': {'data': [0] * 1024},
         'set_mu': {'ftw': 0},

@@ -6,9 +6,14 @@ import typing
 import numpy as np
 import warnings
 
-from artiq.language.core import kernel, host_only, delay, delay_mu, portable
+from artiq.language.core import kernel, portable, host_only, delay, delay_mu, at_mu, now_mu
 from artiq.language.units import us, ms, dB
 from artiq.language.types import TInt32, TFloat, TBool
+from artiq.coredevice.urukul import (
+    urukul_cfg, urukul_sta_proto_rev,
+    CFG_RST, CFG_IO_RST, CFG_RF_SW, CFG_PROFILE, STA_PROTO_REV, STA_PROTO_REV_MATCH, STA_PLL_LOCK,
+    _DummySync,
+)
 
 from dax.util.artiq_version import ARTIQ_MAJOR_VERSION
 from dax.sim.device import DaxSimDevice
@@ -67,25 +72,49 @@ class _RegIOUpdate:
 
 class CPLD(DaxSimDevice):
 
+    _subscribers: typing.List[typing.Callable[[int], typing.Any]]
     att_reg: np.int32
+    _att_reg: typing.List[float]
+    _profile_reg: int
 
     def __init__(self, dmgr, spi_device,
-                 io_update_device=None, clk_div=0, rf_sw=0, refclk=125e6, att=0x00000000, **kwargs):
+                 io_update_device=None, dds_reset_device=None, sync_device=None,
+                 sync_sel=0, clk_sel=0, clk_div=0, rf_sw=0, refclk=125e6, att=0x00000000, sync_div=None, **kwargs):
         # Call super
         super(CPLD, self).__init__(dmgr, **kwargs)
 
-        # SPI device
-        self.bus = dmgr.get(spi_device)
+        # Subscribers
+        self._subscribers = []
 
         # Store attributes (from ARTIQ code)
         self.refclk = refclk
         assert 0 <= clk_div <= 3
         self.clk_div = clk_div
+
+        # Get devices (from ARTIQ code)
+        self.bus = dmgr.get(spi_device)
         if io_update_device is not None:
             self.io_update = dmgr.get(io_update_device)
         else:
             self.io_update = _RegIOUpdate(self)
-        self.att_reg: np.int32 = np.int32(np.int64(att))
+        if dds_reset_device is not None:
+            self.dds_reset = dmgr.get(dds_reset_device)
+        if sync_device is not None:
+            self.sync = dmgr.get(sync_device)
+            if sync_div is None:
+                sync_div = 2
+        else:
+            self.sync = _DummySync(self)
+            assert sync_div is None
+            sync_div = 0
+
+        # Store register values (from ARTIQ code)
+        self.cfg_reg = urukul_cfg(rf_sw=rf_sw, led=0, profile=DEFAULT_PROFILE,
+                                  io_update=0, mask_nu=0, clk_sel=clk_sel,
+                                  sync_sel=sync_sel,
+                                  rst=0, io_rst=0, clk_div=clk_div)
+        self.att_reg = np.int32(np.int64(att))
+        self.sync_div = sync_div
 
         # Register signals
         signal_manager = get_signal_manager()
@@ -97,46 +126,71 @@ class CPLD(DaxSimDevice):
 
         # Internal registers
         self._att_reg = [_mu_to_att(att >> (i * 8)) for i in range(4)]
-        self._sw_reg = _state_to_sw_reg(rf_sw)
         self._profile_reg = DEFAULT_PROFILE
+
+    def _cfg_write(self, cfg: TInt32):
+        # Extract switch information
+        sw_reg = _state_to_sw_reg((cfg >> CFG_RF_SW) & 0xF)
+        self._sw.push(''.join(reversed(sw_reg)))
+
+        # Extract profile information
+        profile = (cfg >> CFG_PROFILE) & 0xF
+        self._profile.push(profile)
+        if profile != self._profile_reg:
+            # Notify subscribers
+            self._profile_reg = profile
+            self._profile_notify(profile)
 
     @kernel
     def cfg_write(self, cfg: TInt32):
-        raise NotImplementedError
+        self._cfg_write(cfg)
+        self.cfg_reg = cfg
 
     @kernel
     def sta_read(self) -> TInt32:
-        return 0
+        # Only returns PROTO_REV and PLL_LOCK at this moment
+        return (STA_PROTO_REV_MATCH << STA_PROTO_REV) | (0xF << STA_PLL_LOCK)
 
     # noinspection PyUnusedLocal
     @kernel
     def init(self, blind: TBool = False):
-        # Delays from ARTIQ code
+        cfg = self.cfg_reg
+        # Don't pulse MASTER_RESET (m-labs/artiq#940)
+        self.cfg_reg = cfg | (0 << CFG_RST) | (1 << CFG_IO_RST)
+        if blind:
+            self.cfg_write(self.cfg_reg)
+        else:
+            proto_rev = urukul_sta_proto_rev(self.sta_read())
+            if proto_rev != STA_PROTO_REV_MATCH:
+                raise ValueError("Urukul proto_rev mismatch")
         delay(100 * us)  # reset, slack
+        self.cfg_write(cfg)
+        if self.sync_div:
+            at_mu(now_mu() & ~0xf)  # align to RTIO/2
+            self.set_sync_div(self.sync_div)  # 125 MHz/2 = 1 GHz/16
         delay(1 * ms)  # DDS wake up
-        self._profile.push(self._profile_reg)
+
         self._init.push(True)
 
     @kernel
     def io_rst(self):
-        raise NotImplementedError
+        self.cfg_write(self.cfg_reg | (1 << CFG_IO_RST))
+        self.cfg_write(self.cfg_reg & ~(1 << CFG_IO_RST))
 
     @kernel
     def cfg_sw(self, channel: TInt32, on: TBool):
         assert 0 <= channel < _NUM_CHANNELS, 'Channel out of range'
-        self._sw_reg[channel] = '1' if on else '0'
-        self._update_switches()
 
-    def _cfg_switches(self, state: TInt32):
-        self._sw_reg = _state_to_sw_reg(state)
-        self._update_switches()
+        c = self.cfg_reg
+        if on:
+            c |= 1 << channel
+        else:
+            c &= ~(1 << channel)
+        self.cfg_write(c)
 
     @kernel
     def cfg_switches(self, state: TInt32):
-        self._cfg_switches(state)
-
-    def _update_switches(self):  # type: () -> None
-        self._sw.push(''.join(reversed(self._sw_reg)))
+        self.cfg_write((self.cfg_reg & ~0xf) | state)
 
     @kernel
     def set_att_mu(self, channel: TInt32, att: TInt32):
@@ -184,17 +238,17 @@ class CPLD(DaxSimDevice):
 
     @kernel
     def set_sync_div(self, div: TInt32):
-        raise NotImplementedError
+        ftw_max = 1 << 4
+        ftw = ftw_max // div
+        assert ftw * div == ftw_max
+        self.sync.set_mu(ftw)
 
     @kernel
     def set_profile(self, profile: TInt32):
         assert 0 <= profile < NUM_PROFILES, 'Profile out of range'
-
-        if profile != DEFAULT_PROFILE:
-            raise NotImplementedError('CPLD simulation only supports the default profile at this moment')
-
-        self._profile_reg = profile
-        self._profile.push(self._profile_reg)
+        cfg = self.cfg_reg & ~(7 << CFG_PROFILE)
+        cfg |= (profile & 7) << CFG_PROFILE
+        self.cfg_write(cfg)
 
     if ARTIQ_MAJOR_VERSION >= 7:
         @portable(flags={"fast-math"})
@@ -212,3 +266,15 @@ class CPLD(DaxSimDevice):
         @kernel
         def get_channel_att(self, channel: TInt32) -> TFloat:
             return self.mu_to_att(self.get_channel_att_mu(channel))
+
+    @host_only
+    def profile_subscribe(self, fn: typing.Callable[[int], typing.Any]) -> None:
+        """Subscribe to :func:`set_profile` calls of this device.
+
+        :param fn: Callback function for the notification
+        """
+        self._subscribers.append(fn)
+
+    def _profile_notify(self, profile: int) -> None:
+        for fn in self._subscribers:
+            fn(profile)

@@ -6,6 +6,7 @@ import dax.sim.test_case
 import dax.sim.coredevice.ad9912
 
 import test.sim.coredevice._compile_testcase as compile_testcase
+from dax.util.artiq_version import ARTIQ_MAJOR_VERSION
 from test.environment import CI_ENABLED
 
 _NUM_SAMPLES = 1000 if CI_ENABLED else 100
@@ -80,7 +81,7 @@ class AD9912TestCase(dax.sim.test_case.PeekTestCase):
         self._test_uninitialized()
         for _ in range(_NUM_SAMPLES):
             f = self.rng.uniform(0 * MHz, 400 * MHz)
-            p = self.rng.uniform(0.0, 1.0)
+            p = self.rng.uniform(0.0, dax.sim.coredevice.ad9912._pow_to_turns(0x3FFF))
             self.env.dut.set_mu(self.env.dut.frequency_to_ftw(f), self.env.dut.turns_to_pow(p))
             self.expect_close(self.env.dut, 'freq', f, places=4)
             self.expect_close(self.env.dut, 'phase', p, places=4)
@@ -89,8 +90,8 @@ class AD9912TestCase(dax.sim.test_case.PeekTestCase):
         self._test_uninitialized()
         for _ in range(_NUM_SAMPLES):
             f = self.rng.uniform(0 * MHz, 400 * MHz)
-            p = self.rng.uniform(0.0, 1.0)
-            self.env.dut.set(f, phase=p)
+            p = self.rng.uniform(0.0, dax.sim.coredevice.ad9912._pow_to_turns(0x3FFF))
+            self.env.dut.set(f, p)
             self.expect_close(self.env.dut, 'freq', f, places=4)
             self.expect_close(self.env.dut, 'phase', p, places=4)
 
@@ -124,6 +125,24 @@ class AD9912TestCase(dax.sim.test_case.PeekTestCase):
             value = ref[index:4 + index] if state else '0000'
             assert value[-1 - index] == str(state)
             self.expect(self.env.dut.cpld, 'sw', value)
+
+    def test_ftw_frequency(self):
+        for _ in range(_NUM_SAMPLES):
+            f = self.rng.uniform(0 * MHz, 400 * MHz)
+            self.assertAlmostEqual(f, self.env.dut.ftw_to_frequency(self.env.dut.frequency_to_ftw(f)), places=0)
+
+    if ARTIQ_MAJOR_VERSION >= 7:
+        def test_pow_phase(self):
+            for _ in range(_NUM_SAMPLES):
+                p = self.rng.uniform(0.0, self.env.dut.pow_to_turns(0x3FFF))
+                self.assertAlmostEqual(p, self.env.dut.pow_to_turns(self.env.dut.turns_to_pow(p)), places=4)
+
+    else:
+        def test_pow_phase(self):
+            for _ in range(_NUM_SAMPLES):
+                p = self.rng.uniform(0.0, dax.sim.coredevice.ad9912._pow_to_turns(0x3FFF))
+                self.assertAlmostEqual(p, dax.sim.coredevice.ad9912._pow_to_turns(
+                    self.env.dut.turns_to_pow(p)), places=4)
 
 
 class CompileTestCase(compile_testcase.CoredeviceCompileTestCase):

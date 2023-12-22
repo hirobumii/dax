@@ -8,7 +8,7 @@ import typing
 from numpy import int32, int64
 
 from artiq.language.core import kernel, delay, portable, now_mu, at_mu, delay_mu
-from artiq.language.units import us, ms, MHz
+from artiq.language.units import us, ms
 from artiq.language.types import TBool, TInt32, TInt64, TFloat, TList, TTuple
 from artiq.coredevice.ad9910 import (  # type: ignore[import]
     PHASE_MODE_CONTINUOUS, PHASE_MODE_ABSOLUTE, PHASE_MODE_TRACKING,
@@ -53,6 +53,7 @@ class _SingleToneProfile:
 
 @dataclasses.dataclass
 class _AD9910Registers:
+    power_down: int
     ram_enable: int
     ram_dest: int
     phase_autoclear: int
@@ -149,24 +150,26 @@ class AD9910(DaxSimDevice):
         self._freq = signal_manager.register(self, 'freq', float)
         self._phase = signal_manager.register(self, 'phase', float)  # Phase in turns
         self._phase_mode = signal_manager.register(self, 'phase_mode', bool, size=2)
-        self._phase_autoclear = signal_manager.register(self, 'phase_autoclear', object)
+        self._phase_clear = signal_manager.register(self, 'phase_clear', object)
         self._amp = signal_manager.register(self, 'amp', float)
         self._ram_enable = signal_manager.register(self, 'ram_enable', bool, size=1)
         self._ram_dest = signal_manager.register(self, 'ram_dest', bool, size=2)
         self._internal_profile = signal_manager.register(self, 'internal_profile', int)
+        self._power_down = signal_manager.register(self, 'power_down', bool, size=4)
 
         # Internal registers
         self._profile = DEFAULT_PROFILE
-        self._reg = _AD9910Registers(0, RAM_DEST_FTW, 0, 0, _SingleToneProfile(),
+        self._reg = _AD9910Registers(0, 0, RAM_DEST_FTW, 0, 0, _SingleToneProfile(),
                                      [_SingleToneProfile() for _ in range(NUM_PROFILES)])
 
     def _io_update(self):
         # Update cfg signals
+        self._power_down.push(f'{self._reg.power_down & 0b1111:04b}')
         self._ram_enable.push(self._reg.ram_enable)
         self._ram_dest.push(_RAM_DEST_DICT[self._reg.ram_dest])
         self._internal_profile.push(self._reg.internal_profile)
         if self._reg.phase_autoclear:
-            self._phase_autoclear.push(True)
+            self._phase_clear.push(True)
 
         # Obtain values based on mode
         if self._reg.ram_enable:
@@ -226,51 +229,78 @@ class AD9910(DaxSimDevice):
     def read_ram(self, data: TList(TInt32)):  # type: ignore[valid-type]
         raise NotImplementedError
 
+    def _set_cfr1(self,
+                  power_down: TInt32,
+                  phase_autoclear: TInt32,
+                  drg_load_lrr: TInt32, drg_autoclear: TInt32,
+                  phase_clear: TInt32,
+                  internal_profile: TInt32,
+                  ram_destination: TInt32, ram_enable: TInt32,
+                  manual_osk_external: TInt32, osk_enable: TInt32, select_auto_osk: TInt32):
+        assert drg_load_lrr == drg_autoclear == 0, 'DRG currently not supported in simulation'
+        assert manual_osk_external == osk_enable == select_auto_osk == 0, 'OSK currently not supported in simulation'
+        assert 0 <= internal_profile < NUM_PROFILES, 'Internal profile out of range'
+
+        # Store configuration in registers
+        self._reg.power_down = power_down
+        self._reg.ram_enable = ram_enable & 0x1
+        self._reg.ram_dest = ram_destination & 0x3
+        self._reg.phase_autoclear = phase_autoclear & 0x1
+        self._reg.internal_profile = internal_profile & 0x7
+
+        # Write power down bits that do not need IO update
+        self._power_down.push(f'{power_down & 0b1010:04b}')
+
+        if phase_clear & 0x1:
+            # Handle async phase clear
+            self._phase_clear.push(True)
+
     if ARTIQ_MAJOR_VERSION >= 7:
         @kernel
-        def set_cfr1(self, power_down: TInt32 = 0b0000,
+        def set_cfr1(self,
+                     power_down: TInt32 = 0b0000,
                      phase_autoclear: TInt32 = 0,
                      drg_load_lrr: TInt32 = 0, drg_autoclear: TInt32 = 0,
                      phase_clear: TInt32 = 0,
-                     internal_profile: TInt32 = 0, ram_destination: TInt32 = 0,
-                     ram_enable: TInt32 = 0, manual_osk_external: TInt32 = 0,
-                     osk_enable: TInt32 = 0, select_auto_osk: TInt32 = 0):
-            assert power_down == 0
-            assert drg_load_lrr == 0
-            assert drg_autoclear == 0
-            assert phase_clear == 0
-            assert manual_osk_external == 0
-            assert osk_enable == 0
-            assert select_auto_osk == 0
-            assert 0 <= internal_profile < NUM_PROFILES, 'Internal profile out of range'
-
-            # Store configuration in registers
-            self._reg.ram_enable = ram_enable & 0x1
-            self._reg.ram_dest = ram_destination & 0x3
-            self._reg.phase_autoclear = phase_autoclear & 0x1
-            self._reg.internal_profile = internal_profile & 0x7
+                     internal_profile: TInt32 = 0,
+                     ram_destination: TInt32 = 0, ram_enable: TInt32 = 0,
+                     manual_osk_external: TInt32 = 0, osk_enable: TInt32 = 0, select_auto_osk: TInt32 = 0):
+            self._set_cfr1(
+                power_down=power_down,
+                phase_autoclear=phase_autoclear,
+                drg_load_lrr=drg_load_lrr,
+                drg_autoclear=drg_autoclear,
+                phase_clear=phase_clear,
+                internal_profile=internal_profile,
+                ram_destination=ram_destination,
+                ram_enable=ram_enable,
+                manual_osk_external=manual_osk_external,
+                osk_enable=osk_enable,
+                select_auto_osk=select_auto_osk
+            )
 
     elif ARTIQ_MAJOR_VERSION == 6:  # pragma: no cover
         @kernel
-        def set_cfr1(self, power_down: TInt32 = 0b0000,
+        def set_cfr1(self,
+                     power_down: TInt32 = 0b0000,
                      phase_autoclear: TInt32 = 0,
                      drg_load_lrr: TInt32 = 0, drg_autoclear: TInt32 = 0,
-                     internal_profile: TInt32 = 0, ram_destination: TInt32 = 0,
-                     ram_enable: TInt32 = 0, manual_osk_external: TInt32 = 0,
-                     osk_enable: TInt32 = 0, select_auto_osk: TInt32 = 0):
-            assert power_down == 0
-            assert drg_load_lrr == 0
-            assert drg_autoclear == 0
-            assert manual_osk_external == 0
-            assert osk_enable == 0
-            assert select_auto_osk == 0
-            assert 0 <= internal_profile < NUM_PROFILES, 'Internal profile out of range'
-
-            # Store configuration in registers
-            self._reg.ram_enable = ram_enable & 0x1
-            self._reg.ram_dest = ram_destination & 0x3
-            self._reg.phase_autoclear = phase_autoclear & 0x1
-            self._reg.internal_profile = internal_profile & 0x7
+                     internal_profile: TInt32 = 0,
+                     ram_destination: TInt32 = 0, ram_enable: TInt32 = 0,
+                     manual_osk_external: TInt32 = 0, osk_enable: TInt32 = 0, select_auto_osk: TInt32 = 0):
+            self._set_cfr1(
+                power_down=power_down,
+                phase_autoclear=phase_autoclear,
+                drg_load_lrr=drg_load_lrr,
+                drg_autoclear=drg_autoclear,
+                phase_clear=0,
+                internal_profile=internal_profile,
+                ram_destination=ram_destination,
+                ram_enable=ram_enable,
+                manual_osk_external=manual_osk_external,
+                osk_enable=osk_enable,
+                select_auto_osk=select_auto_osk
+            )
 
     else:  # pragma: no cover
         # ARTIQ 5
@@ -278,21 +308,23 @@ class AD9910(DaxSimDevice):
         def set_cfr1(self,
                      power_down=0b0000,
                      phase_autoclear=0,
-                     drg_load_lrr=0,
-                     drg_autoclear=0,
+                     drg_load_lrr=0, drg_autoclear=0,
                      internal_profile=0,
-                     ram_destination=0,
-                     ram_enable=0
+                     ram_destination=0, ram_enable=0
                      ):
-            assert power_down == 0
-            assert drg_load_lrr == 0
-            assert drg_autoclear == 0
-
-            # Store configuration in registers
-            self._reg.ram_enable = ram_enable & 0x1
-            self._reg.ram_dest = ram_destination & 0x3
-            self._reg.phase_autoclear = phase_autoclear & 0x1
-            self._reg.internal_profile = internal_profile & 0x7
+            self._set_cfr1(
+                power_down=power_down,
+                phase_autoclear=phase_autoclear,
+                drg_load_lrr=drg_load_lrr,
+                drg_autoclear=drg_autoclear,
+                phase_clear=0,
+                internal_profile=internal_profile,
+                ram_destination=ram_destination,
+                ram_enable=ram_enable,
+                manual_osk_external=0,
+                osk_enable=0,
+                select_auto_osk=0
+            )
 
     if ARTIQ_MAJOR_VERSION >= 7:
         @kernel
@@ -354,23 +386,16 @@ class AD9910(DaxSimDevice):
 
     @kernel
     def power_down(self, bits: TInt32 = 0b1111):
-        raise NotImplementedError
+        self.set_cfr1(power_down=bits)
+        self.cpld.io_update.pulse(1 * us)
 
-    def _set_mu(self, ftw: TInt32 = 0, pow_: TInt32 = 0, asf: TInt32 = 0x3fff,
-                phase_mode: TInt32 = _PHASE_MODE_DEFAULT,
-                ref_time_mu: TInt64 = int64(-1), profile: TInt32 = DEFAULT_PROFILE,
-                ram_destination: TInt32 = -1) -> TInt32:
+    def _set_mu(self, ftw: TInt32, pow_: TInt32, asf: TInt32,
+                phase_mode: TInt32,
+                ref_time_mu: TInt64, profile: TInt32,
+                ram_destination: TInt32) -> TInt32:
         assert 0 <= profile < NUM_PROFILES, 'Profile out of range'
         assert ram_destination in {-1, RAM_DEST_FTW, RAM_DEST_POW, RAM_DEST_ASF, RAM_DEST_POWASF}, \
             'Invalid RAM destination'
-
-        # Convert values to SI units
-        frequency = self.ftw_to_frequency(ftw)
-        phase = self.pow_to_turns(pow_)
-        amplitude = self.asf_to_amplitude(asf)
-        assert 0 * MHz <= frequency <= 400 * MHz, 'Frequency out of range'
-        assert 0.0 <= phase < 1.0, 'Phase out of range'
-        assert 0.0 <= amplitude <= 1.0, 'Amplitude out of range'
 
         # From ARTIQ
         if phase_mode == _PHASE_MODE_DEFAULT:
@@ -392,6 +417,10 @@ class AD9910(DaxSimDevice):
                 dt = int32(now_mu()) - int32(ref_time_mu)
                 pow_ += dt * ftw * self.sysclk_per_mu >> 16
         if ram_destination == -1:
+            # Convert values to SI units
+            frequency = self.ftw_to_frequency(int32(ftw))
+            phase = self.pow_to_turns(int32(pow_) & 0xFFFF)
+            amplitude = self.asf_to_amplitude(int32(asf) & 0x3FFF)
             # Write registers
             self._reg.single_tone_profiles[profile].write(frequency, phase, amplitude)
         else:
@@ -444,15 +473,18 @@ class AD9910(DaxSimDevice):
 
     @kernel
     def set_ftw(self, ftw: TInt32):
-        self.set_frequency(self.ftw_to_frequency(ftw))
+        frequency = self.ftw_to_frequency(int32(ftw))
+        self._reg.ram_tone.freq = frequency
 
     @kernel
     def set_asf(self, asf: TInt32):
-        self.set_amplitude(self.asf_to_amplitude(asf))
+        amplitude = self.asf_to_amplitude(int32(asf) & 0x3FFF)
+        self._reg.ram_tone.amp = amplitude
 
     @kernel
     def set_pow(self, pow_: TInt32):
-        self.set_phase(self.pow_to_turns(pow_))
+        phase = self.pow_to_turns(int32(pow_) & 0xFFFF)
+        self._reg.ram_tone.phase = phase
 
     @portable(flags={"fast-math"})
     def frequency_to_ftw(self, frequency: TFloat) -> TInt32:
@@ -504,18 +536,15 @@ class AD9910(DaxSimDevice):
 
     @kernel
     def set_frequency(self, frequency: TFloat):
-        assert 0 * MHz <= frequency <= 400 * MHz, 'Frequency out of range'
-        self._reg.ram_tone.freq = frequency
+        self.set_ftw(self.frequency_to_ftw(frequency))
 
     @kernel
     def set_amplitude(self, amplitude: TFloat):
-        assert 0.0 <= amplitude <= 1.0, 'Amplitude out of range'
-        self._reg.ram_tone.amp = amplitude
+        self.set_asf(self.amplitude_to_asf(amplitude))
 
     @kernel
     def set_phase(self, turns: TFloat):
-        assert 0.0 <= turns < 1.0, 'Phase out of range'
-        self._reg.ram_tone.phase = turns
+        self.set_pow(self.turns_to_pow(turns))
 
     if ARTIQ_MAJOR_VERSION >= 7:
         @kernel

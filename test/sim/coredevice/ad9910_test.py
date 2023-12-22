@@ -128,6 +128,12 @@ class AD9910TestCase(dax.sim.test_case.PeekTestCase):
         self.assertEqual(self.env.dut2.sync_data.sync_delay_seed, -1)
         self.assertEqual(self.env.dut2.sync_data.io_update_delay, 0)
 
+    def test_power_down(self):
+        self._test_uninitialized()
+        for bits in range(1 << 4):
+            self.env.dut.power_down(bits)
+            self.expect(self.env.dut, 'power_down', f'{bits:04b}')
+
     def test_phase_mode_timing(self):
         self._test_uninitialized()
         self.env.dut.set_phase_mode(dax.sim.coredevice.ad9910.PHASE_MODE_ABSOLUTE)
@@ -144,8 +150,8 @@ class AD9910TestCase(dax.sim.test_case.PeekTestCase):
         self._test_uninitialized()
         for _ in range(_NUM_SAMPLES):
             f = self.rng.uniform(0 * MHz, 400 * MHz)
-            p = self.rng.randrange(2 ** 16)
-            a = self.rng.randrange(2 ** 14)
+            p = self.rng.randrange(0xFFFF)
+            a = self.rng.randrange(0x3FFF)
             self.env.dut.set_mu(self.env.dut.frequency_to_ftw(f), pow_=p, asf=a)
             self.expect_close(self.env.dut, 'freq', f, places=0)
             self.expect(self.env.dut, 'phase', self.env.dut.pow_to_turns(p))
@@ -159,8 +165,8 @@ class AD9910TestCase(dax.sim.test_case.PeekTestCase):
         self._test_uninitialized()
         for _ in range(_NUM_SAMPLES):
             f = self.rng.uniform(0 * MHz, 400 * MHz)
-            p = self.rng.uniform(0.0, self.env.dut.pow_to_turns(2 ** 16))
-            a = self.rng.uniform(0.0, 1.0)
+            p = self.rng.uniform(0.0, self.env.dut.pow_to_turns(0xFFFF))
+            a = self.rng.uniform(0.0, self.env.dut.asf_to_amplitude(0x3FFF))
             self.env.dut.set(f, phase=p, amplitude=a)
             self.expect_close(self.env.dut, 'freq', f, places=0)
             self.expect_close(self.env.dut, 'phase', p, places=4)
@@ -212,6 +218,21 @@ class AD9910TestCase(dax.sim.test_case.PeekTestCase):
             value = ref[index:4 + index] if state else '0000'
             assert value[-1 - index] == str(state)
             self.expect(self.env.dut.cpld, 'sw', value)
+
+    def test_ftw_frequency(self):
+        for _ in range(_NUM_SAMPLES):
+            f = self.rng.uniform(0 * MHz, 400 * MHz)
+            self.assertAlmostEqual(f, self.env.dut.ftw_to_frequency(self.env.dut.frequency_to_ftw(f)), places=0)
+
+    def test_pow_phase(self):
+        for _ in range(_NUM_SAMPLES):
+            p = self.rng.uniform(0.0, self.env.dut.pow_to_turns(0xFFFF))
+            self.assertAlmostEqual(p, self.env.dut.pow_to_turns(self.env.dut.turns_to_pow(p)), places=4)
+
+    def test_asf_amplitude(self):
+        for _ in range(_NUM_SAMPLES):
+            a = self.rng.uniform(0.0, self.env.dut.asf_to_amplitude(0x3FFF))
+            self.assertAlmostEqual(a, self.env.dut.asf_to_amplitude(self.env.dut.amplitude_to_asf(a)), places=4)
 
     def test_ram_conversion(self):
         self.env.dut.frequency_to_ram([100 * MHz], [0])
@@ -333,6 +354,7 @@ class CompileTestCase(compile_testcase.CoredeviceCompileTestCase):
         'pll_en': 0,
     }
     FN_KWARGS = {
+        'power_down': {'bits': 0},
         'set_phase_mode': {'phase_mode': 0},
         'write_ram': {'data': [0] * 1024},
         'set_mu': {'ftw': 0},

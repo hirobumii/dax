@@ -148,6 +148,7 @@ or reach out to contributors directly using a commit email address.
 
 ## Publications
 
+- Dissertation Leon Riesebos: [Software Architectures for Real-Time Quantum Control Systems (2022)](https://hdl.handle.net/10161/26808)
 - DAX system: [Modular Software for Real-Time Quantum Control Systems (2022)](https://doi.org/10.1109/QCE53715.2022.00077)
 - DAX.sim: [Functional Simulation of Real-Time Quantum Control Software (2022)](https://doi.org/10.1109/QCE53715.2022.00076)
   - [QCE22 Best Paper Award, Track: Quantum Systems Software](https://qce.quantum.ieee.org/2022/technical-papers-program)

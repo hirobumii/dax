@@ -4,6 +4,7 @@
 
 import dataclasses
 import typing
+import warnings
 
 from numpy import int32, int64
 
@@ -415,7 +416,10 @@ class AD9910(DaxSimDevice):
                 # Also no need to use IO_UPDATE time as this
                 # is equivalent to an output pipeline latency.
                 dt = int32(now_mu()) - int32(ref_time_mu)
-                pow_ += dt * ftw * self.sysclk_per_mu >> 16
+                # Suppress numpy warning about overflowing int32
+                with warnings.catch_warnings():
+                    warnings.simplefilter('ignore', category=RuntimeWarning)
+                    pow_ += dt * ftw * self.sysclk_per_mu >> 16
         if ram_destination == -1:
             # Convert values to SI units
             frequency = self.ftw_to_frequency(int32(ftw))

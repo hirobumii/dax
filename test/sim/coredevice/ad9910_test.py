@@ -1,7 +1,10 @@
 import random
 
 from artiq.experiment import *
-from artiq.coredevice.ad9910 import RAM_DEST_FTW, RAM_DEST_ASF, RAM_DEST_POW, RAM_DEST_POWASF  # type: ignore[import]
+from artiq.coredevice.ad9910 import (  # type: ignore[import]
+    RAM_DEST_FTW, RAM_DEST_ASF, RAM_DEST_POW, RAM_DEST_POWASF,
+    PHASE_MODE_TRACKING,
+)
 
 import dax.sim.test_case
 import dax.sim.coredevice.urukul
@@ -156,6 +159,24 @@ class AD9910TestCase(dax.sim.test_case.PeekTestCase):
             self.expect_close(self.env.dut, 'freq', f, places=0)
             self.expect(self.env.dut, 'phase', self.env.dut.pow_to_turns(p))
             self.expect(self.env.dut, 'phase_mode', '00')
+            self.expect(self.env.dut, 'amp', self.env.dut.asf_to_amplitude(a))
+            self.expect(self.env.dut, 'ram_enable', 0)
+            self.expect(self.env.dut, 'ram_dest', '00')
+            self.expect(self.env.dut, 'internal_profile', 0)
+
+    def test_set_mu_tracking(self):
+        self._test_uninitialized()
+        self.env.dut.set_phase_mode(PHASE_MODE_TRACKING)
+        for _ in range(_NUM_SAMPLES):
+            ref_time_mu = now_mu()
+            delay_mu(1000000)
+            f = self.rng.uniform(0 * MHz, 400 * MHz)
+            p = self.rng.randrange(0xFFFF)
+            a = self.rng.randrange(0x3FFF)
+            pow_ = self.env.dut.set_mu(self.env.dut.frequency_to_ftw(f), pow_=p, asf=a, ref_time_mu=ref_time_mu)
+            self.expect_close(self.env.dut, 'freq', f, places=0)
+            self.expect_close(self.env.dut, 'phase', self.env.dut.pow_to_turns(pow_) % 1.0, places=4)
+            self.expect(self.env.dut, 'phase_mode', dax.sim.coredevice.ad9910._PHASE_MODE_DICT[PHASE_MODE_TRACKING])
             self.expect(self.env.dut, 'amp', self.env.dut.asf_to_amplitude(a))
             self.expect(self.env.dut, 'ram_enable', 0)
             self.expect(self.env.dut, 'ram_dest', '00')

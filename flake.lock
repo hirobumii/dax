@@ -63,11 +63,11 @@
         "src-pythonparser": "src-pythonparser"
       },
       "locked": {
-        "lastModified": 1695781625,
-        "narHash": "sha256-zv8A0Mz2hIYLfD78GxLgXpOkTgnt/kT6rGWzP6NkXkM=",
+        "lastModified": 1704336104,
+        "narHash": "sha256-aeOcN+E+vnzkgSurZUl56SsKuobY/4su/QOJhaIjhxM=",
         "ref": "release-7",
-        "rev": "cc81464f53a02cb41d7b4f9efae75f815c63ea4d",
-        "revCount": 8185,
+        "rev": "329c5c1af80757918eddba21be3afafd0cf19281",
+        "revCount": 8187,
         "type": "git",
         "url": "https://github.com/m-labs/artiq"
       },

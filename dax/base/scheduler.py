@@ -792,12 +792,9 @@ class CalibrationJob(BaseJob):
     def _meta_exp_name(cls) -> str:
         return f'_{cls.get_name()}MetaExp'
 
-    @classmethod  # noqa: C901
-    def build_meta_exp(cls, file: str) -> typing.Tuple[typing.Type[artiq.experiment.Experiment], str]:  # noqa: C901
-        """Build the meta-experiment class."""
-
-        # set file attribute to use when submitting the meta experiment
-        cls._META_EXP_FILE = file
+    @classmethod
+    def meta_exp_factory(cls) -> typing.Type[artiq.experiment.Experiment]:  # noqa: C901
+        """Factory function for the meta-experiment class."""
 
         class MetaExp(dax.base.system.DaxBase, artiq.experiment.Experiment):  # pragma: no cover
             """The generated meta-experiment class."""
@@ -855,7 +852,7 @@ class CalibrationJob(BaseJob):
             def get_identifier(self) -> str:
                 return cls._meta_exp_name()
 
-            def _check_state(self) -> bool:
+            def check_state(self) -> bool:
                 # 1st check: has this calibration timed out
                 last_cal = self.get_dataset(self._my_dataset_keys[cls.LAST_CAL_KEY], 0.0, archive=False)
                 last_check = self.get_dataset(self._my_dataset_keys[cls.LAST_CHECK_KEY], 0.0, archive=False)
@@ -883,6 +880,9 @@ class CalibrationJob(BaseJob):
                     return True
 
             def build(self, *args: typing.Any, **kwargs: typing.Any) -> None:
+                # call super
+                super().build(*args, **kwargs)
+                # get devices
                 self._scheduler = self.get_device('scheduler')
                 self._dax_scheduler = self.get_device(self._controller_key)
                 # construct system keys for dependency datasets
@@ -907,7 +907,7 @@ class CalibrationJob(BaseJob):
                 try:
                     # check_state (only if diagnose flag is False and timeout is not None)
                     if not self.get_dataset(self._my_dataset_keys[cls.DIAGNOSE_FLAG_KEY], False, archive=False) \
-                            and self._timeout is not None and self._check_state():
+                            and self._timeout is not None and self.check_state():
                         return
 
                     # check_data
@@ -918,7 +918,7 @@ class CalibrationJob(BaseJob):
                         self._check_exp.run()
                     except dax.base.exceptions.BadDataError:
                         self.logger.info('Bad data, triggering diagnose wave')
-                        for name, key_dict in self._dep_dataset_keys.items():
+                        for _, key_dict in self._dep_dataset_keys.items():
                             self.set_dataset(key_dict[cls.DIAGNOSE_FLAG_KEY], True,
                                              broadcast=True, persist=True, archive=False)
                         self._dax_scheduler.submit(cls.get_name(), policy=str(Policy.GREEDY), depth=1, start_depth=1,
@@ -940,7 +940,7 @@ class CalibrationJob(BaseJob):
                         self._calibration_exp.run()
                     except dax.base.exceptions.FailedCalibrationError as fce:
                         self.logger.exception(fce)
-                        self._submit_barrier()
+                        self.submit_barrier()
                     else:
                         self.logger.info('Calibration succeeded')
                         self._cal_analyze = True
@@ -949,7 +949,7 @@ class CalibrationJob(BaseJob):
                 except Exception:
                     if cls.GREEDY_FAILURE:
                         self.logger.exception('Uncaught exception')
-                        self._submit_barrier()
+                        self.submit_barrier()
                     else:
                         raise
                 finally:
@@ -980,16 +980,28 @@ class CalibrationJob(BaseJob):
                         }
                         self._cal_managers.write_hdf5(cal_name, metadata=cal_meta)
 
-            def _submit_barrier(self) -> None:
+            def submit_barrier(self) -> None:
                 # Ensure the priority of the barrier is higher than the priority of the current experiment
                 priority = self._scheduler.priority + dax.util.experiments.Barrier.PRIORITY
                 dax.util.experiments.Barrier.submit(self, pipeline=self._scheduler.pipeline_name, priority=priority)
                 dax.util.artiq.pause_strict_priority(self._scheduler)
 
+        return MetaExp
+
+    @classmethod  # noqa: C901
+    def build_meta_exp(cls, file: str) -> typing.Tuple[typing.Type[artiq.experiment.Experiment], str]:  # noqa: C901
+        """Build the meta-experiment class."""
+
+        # set file attribute to use when submitting the meta experiment
+        cls._META_EXP_FILE = file
+
+        # call the meta-experiment factory to create a meta-experiment class
+        meta_exp = cls.meta_exp_factory()
+
         # Workaround to fix repo scan issue #78
-        MetaExp.__name__ = cls._meta_exp_name()
+        meta_exp.__name__ = cls._meta_exp_name()
         # Return the meta experiment class and its name
-        return MetaExp, cls._meta_exp_name()
+        return meta_exp, cls._meta_exp_name()
 
     def build(self) -> None:  # type: ignore[override]
         """Build the job object.

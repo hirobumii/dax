@@ -132,11 +132,17 @@ The major version number of DAX matches the version of the targeted ARTIQ releas
 
 ## Testing
 
-Use pytest (installed separately) to run the DAX unit tests.
+Use pytest to run the DAX unit tests.
+The flake in this repository has a default devshell that can be used for development and testing.
 
 ```shell
 pytest
 ```
+
+## Benchmarks
+
+This repository comes with some benchmarks that can be found in [benches/](./benches/).
+The flake in this repository contains a `benches` devshell that can be used to run the benchmarks.
 
 ## Main contributors
 

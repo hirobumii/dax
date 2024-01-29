@@ -510,9 +510,11 @@ class TrapDcModule(DaxModule):
 
     @kernel
     def _record_smart_dma(self) -> TNone:
-        """Record smart dma traces"""
+        """Record smart dma traces, for :func:`init_kernel`."""
+        self.core.reset()
         for smart_dma in self._smart_dmas:
             smart_dma.update_dma()
+        self.core.wait_until_mu(now_mu())
 
     @kernel
     def init_kernel(self) -> TNone:

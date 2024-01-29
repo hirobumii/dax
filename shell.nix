@@ -1,7 +1,9 @@
 { pkgs ? import <nixpkgs> { }
+, artiqpkgs ? import <artiq-full> { inherit pkgs; }
 }:
+
 let
-  dax = pkgs.callPackage ./default.nix { };
+  dax = import ./default.nix { inherit pkgs artiqpkgs; };
 in
 (pkgs.python3.withPackages (ps: [
   dax

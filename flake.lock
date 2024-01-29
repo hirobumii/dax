@@ -39,11 +39,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1703022020,
-        "narHash": "sha256-gnstrFLQNtQO0Wfv5avxWflQBZPlrwCJumIwlkmO948=",
+        "lastModified": 1706553333,
+        "narHash": "sha256-woCaWllU5vKn0aXxt2VajlK7hseQe7LrJY5LAKF9LZ8=",
         "ref": "refs/heads/master",
-        "rev": "150e18d15f2d8e0e887b7fff55d02e62fb6df6e1",
-        "revCount": 31,
+        "rev": "86df3ceb606a50708f812ce8c3c8a4e7cfc3db8f",
+        "revCount": 35,
         "type": "git",
         "url": "https://gitlab.com/duke-artiq/artiq-stubs.git"
       },
@@ -92,18 +92,55 @@
         "type": "github"
       }
     },
+    "flake-utils_2": {
+      "inputs": {
+        "systems": "systems"
+      },
+      "locked": {
+        "lastModified": 1705309234,
+        "narHash": "sha256-uNRRNRKmJyCRC/8y1RqBkqWBLM034y4qN7EprSdmgyA=",
+        "owner": "numtide",
+        "repo": "flake-utils",
+        "rev": "1ef2e671c3b0c19053962c07dbda38332dcebf26",
+        "type": "github"
+      },
+      "original": {
+        "owner": "numtide",
+        "repo": "flake-utils",
+        "type": "github"
+      }
+    },
+    "flake-utils_3": {
+      "inputs": {
+        "systems": "systems_2"
+      },
+      "locked": {
+        "lastModified": 1705309234,
+        "narHash": "sha256-uNRRNRKmJyCRC/8y1RqBkqWBLM034y4qN7EprSdmgyA=",
+        "owner": "numtide",
+        "repo": "flake-utils",
+        "rev": "1ef2e671c3b0c19053962c07dbda38332dcebf26",
+        "type": "github"
+      },
+      "original": {
+        "owner": "numtide",
+        "repo": "flake-utils",
+        "type": "github"
+      }
+    },
     "flake8-artiq": {
       "inputs": {
+        "flake-utils": "flake-utils_2",
         "nixpkgs": [
           "nixpkgs"
         ]
       },
       "locked": {
-        "lastModified": 1681932181,
-        "narHash": "sha256-DffFqCG/xWb7KGuKYCUH8ItnaqgjcSpVy3g2bI/bIgs=",
+        "lastModified": 1706553329,
+        "narHash": "sha256-ke6ISofCM6+tWEx9Xpgm34zgL4xSo/SmXTEJ66+r/fo=",
         "ref": "refs/heads/master",
-        "rev": "8247f653ffc643ad8db00fd7fb52663aff4a48ef",
-        "revCount": 97,
+        "rev": "720d57d3559eeda8a8acb0a1ee0eb22f7d6473eb",
+        "revCount": 102,
         "type": "git",
         "url": "https://gitlab.com/duke-artiq/flake8-artiq.git"
       },
@@ -231,18 +268,49 @@
         "type": "github"
       }
     },
+    "systems": {
+      "locked": {
+        "lastModified": 1681028828,
+        "narHash": "sha256-Vy1rq5AaRuLzOxct8nz4T6wlgyUR7zLU309k9mBC768=",
+        "owner": "nix-systems",
+        "repo": "default",
+        "rev": "da67096a3b9bf56a91d16901293e51ba5b49a27e",
+        "type": "github"
+      },
+      "original": {
+        "owner": "nix-systems",
+        "repo": "default",
+        "type": "github"
+      }
+    },
+    "systems_2": {
+      "locked": {
+        "lastModified": 1681028828,
+        "narHash": "sha256-Vy1rq5AaRuLzOxct8nz4T6wlgyUR7zLU309k9mBC768=",
+        "owner": "nix-systems",
+        "repo": "default",
+        "rev": "da67096a3b9bf56a91d16901293e51ba5b49a27e",
+        "type": "github"
+      },
+      "original": {
+        "owner": "nix-systems",
+        "repo": "default",
+        "type": "github"
+      }
+    },
     "trap-dac-utils": {
       "inputs": {
+        "flake-utils": "flake-utils_3",
         "nixpkgs": [
           "nixpkgs"
         ]
       },
       "locked": {
-        "lastModified": 1696963106,
-        "narHash": "sha256-mXJxtVsQlEl5jpCVUQdXDpCNmKu+oUirQS1j25XmOEw=",
+        "lastModified": 1706552109,
+        "narHash": "sha256-3YEQGclCYx1g7gEINRLsLdEJldaO54aDbzLOWmrFHE4=",
         "ref": "refs/heads/master",
-        "rev": "e90838fad18de2e706d0ead5d86652e6ed9fb834",
-        "revCount": 285,
+        "rev": "d40de97cbd92b6d70234cb561e28407bc4da0506",
+        "revCount": 290,
         "type": "git",
         "url": "https://gitlab.com/duke-artiq/trap-dac-utils.git"
       },

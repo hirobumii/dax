@@ -22,7 +22,7 @@
 buildPythonPackage rec {
   pname = "dax";
   version = if daxVersion == null then callPackage ./version.nix { inherit src; } else daxVersion;
-  src = nix-gitignore.gitignoreSource [ "*.nix" "/*.lock" ] ./.;
+  src = nix-gitignore.gitignoreSource [ "*.nix" "/*.lock" "/benches/" ] ./.;
 
   VERSIONEER_OVERRIDE = version;
   inherit (pygit2) SSL_CERT_FILE;

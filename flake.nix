@@ -74,6 +74,15 @@
             pkgs.git # Required to set the correct copyright year
           ];
         };
+
+        benches = pkgs.mkShell {
+          packages = [
+            (pkgs.python3.withPackages (ps: [
+              # Packages required for benchmarks
+              dax
+            ]))
+          ];
+        };
       };
 
       # enables use of `nix fmt`

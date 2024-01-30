@@ -22,6 +22,7 @@
   outputs = { self, nixpkgs, artiqpkgs, sipyco, flake8-artiq, artiq-stubs, trap-dac-utils }:
     let
       pkgs = nixpkgs.legacyPackages.x86_64-linux;
+      nistrng = pkgs.python3Packages.callPackage ./nistrng.nix { };
 
       artiqVersionMajor = builtins.elemAt (builtins.splitVersion artiqpkgs.packages.x86_64-linux.artiq.version) 0;
       daxVersion = "${artiqVersionMajor}.${builtins.toString self.sourceInfo.revCount or 0}+${self.sourceInfo.shortRev or "unknown"}";
@@ -80,6 +81,7 @@
             (pkgs.python3.withPackages (ps: [
               # Packages required for benchmarks
               dax
+              nistrng
             ]))
           ];
         };

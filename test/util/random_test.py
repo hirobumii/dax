@@ -186,7 +186,7 @@ class PCG_XSH_RRTestCase(unittest.TestCase):
         rng = dax.util.random.PCG_XSH_RR(None)
 
         with _suppress_warnings():
-            for start, stop in [(0, 100), (0, 1), (-20, 20), (-1000, -1)]:
+            for start, stop in [(0, 100), (0, 1), (-20, 20), (-1000, -1), (-2**31, 2**31 - 1)]:
                 # Create a first sequence
                 rng.init(seed)
                 first = [rng.randrange(start, stop) for _ in range(_NUM_ITERATIONS)]

@@ -92,7 +92,7 @@ class PCG_XSH_RR:
 
         This function is unbiased based on OpenBSD's method, see https://www.pcg-random.org/posts/bounded-rands.html.
         """
-        span = int64(max(1, stop - start))
+        span = int64(max(int64(1), int64(stop) - int64(start)))
         threshold = int64((-span & 0xFFFFFFFF) % span)  # Mask -span to mimic unary minus behavior of u32
         result = int32(0)  # This variable is here to make the ARTIQ compiler happy
 

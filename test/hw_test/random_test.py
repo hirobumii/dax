@@ -15,7 +15,6 @@ _SEED = np.int64(0x4d595df4d0f33173)
 def _suppress_warnings():
     sup = np.testing.suppress_warnings()
     sup.filter(RuntimeWarning, "overflow encountered in long_scalars")
-    sup.filter(RuntimeWarning, "overflow encountered in ulong_scalars")
     return sup
 
 
@@ -66,12 +65,12 @@ class _RandomTestSystem(DaxSystem):
     @kernel
     def benchmark(self, iterations: TInt32) -> TTuple([TInt64, TInt32]):  # type: ignore[valid-type]
         self.rnd.init(_SEED)
-        sum = 0
+        acc = np.int32(0)
         t_start = self.core.get_rtio_counter_mu()
         for _ in range(iterations):
-            sum ^= self.rnd.randint32()
+            acc ^= self.rnd.randint32()
         t_end = self.core.get_rtio_counter_mu()
-        return t_end - t_start, sum
+        return t_end - t_start, acc
 
 
 class RandomTestCase(test.hw_test.HardwareTestCase):
@@ -103,7 +102,7 @@ class RandomTestCase(test.hw_test.HardwareTestCase):
             self.assertListEqual(self.env.result, ref)
 
     def test_randrange(self):
-        for start, stop in [(0, 100), (0, 1), (-20, 20), (-1000, -1)]:
+        for start, stop in [(0, 100), (0, 1), (-20, 20), (-1000, -1), (-2**31, 2**31 - 1)]:
             # Due to subtests, we have to clear the results
             self.env.result = []
             # Run kernel

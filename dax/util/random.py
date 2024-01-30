@@ -76,7 +76,7 @@ class PCG_XSH_RR:
         # Apply output function on old state
         lower = int64((oldstate >> 18) & 0x3FFFFFFFFFFF)  # Drop sign bits from arithmetic shift
         xorshifted = int64(((lower ^ oldstate) >> 27) & 0xFFFFFFFF)  # u64 solves sign bit issue with arithmetic shift
-        rot = int32((oldstate >> 59) & 0x1F)  # Drop sign bits from arithmetic shift
+        rot = int32(int32(oldstate >> 59) & 0x1F)  # Drop sign bits from arithmetic shift
         return int32(int32(xorshifted >> rot) | int32(xorshifted << int32((-rot) & 31)))
 
     @portable
@@ -94,12 +94,12 @@ class PCG_XSH_RR:
         """
         span = int64(max(1, stop - start))
         threshold = int64((-span & 0xFFFFFFFF) % span)  # Mask -span to mimic unary minus behavior of u32
-        result = 0  # This variable is here to make the ARTIQ compiler happy
+        result = int32(0)  # This variable is here to make the ARTIQ compiler happy
 
         while True:
             r = int64(self.randint32()) & 0xFFFFFFFF  # Use i64 to interpret i32 as u32
             if r >= threshold:
-                result = int32((r % span) + start)
+                result = int32(int32(r % span) + start)
                 break  # This control flow is here to make the ARTIQ compiler happy
 
         return result  # This control flow is here to make the ARTIQ compiler happy

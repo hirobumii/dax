@@ -78,7 +78,7 @@ class _PCG_XSH_RR:
         while True:
             r = self._randuint32()
             if r >= threshold:
-                return np.int32(np.int32(r % span) + start)
+                return np.int32(np.uint32(r % span) + start)
 
 
 class PCG_XSH_RRTestCase(unittest.TestCase):

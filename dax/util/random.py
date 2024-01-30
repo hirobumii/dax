@@ -94,10 +94,15 @@ class PCG_XSH_RR:
         """
         span = int64(max(1, stop - start))
         threshold = int64((-span & 0xFFFFFFFF) % span)  # Mask -span to mimic unary minus behavior of u32
+        result = 0  # This variable is here to make the ARTIQ compiler happy
+
         while True:
             r = int64(self.randint32()) & 0xFFFFFFFF  # Use i64 to interpret i32 as u32
             if r >= threshold:
-                return int32((r % span) + start)
+                result = int32((r % span) + start)
+                break  # This control flow is here to make the ARTIQ compiler happy
+
+        return result  # This control flow is here to make the ARTIQ compiler happy
 
     @portable
     def randfloat(self) -> TFloat:

@@ -34,12 +34,21 @@ class PRNG(enum.Enum):
     NUMPY = enum.auto()
 
 
-def run_test_suite(count, seed, increment, prng):
+@enum.unique
+class PCGMethods(enum.Enum):
+    RANDINT32 = enum.auto()
+    RANDINT64 = enum.auto()
+    RANDRANGE = enum.auto()
+
+
+def run_test_suite(prng, seed, count, increment, pcg_method):
     print(f"DAX version: {__dax_version__}")
     if in_repository():
         repo = get_repository_info()
         print(f"DAX commit: {repo.commit} (dirty={repo.dirty})")
-    print(f"Running DAX test suite with count {count}, seed {seed}, increment {increment}, prng {prng.name}")
+    print(f"Running DAX test suite with prng {prng.name}, seed {seed}, count {count}")
+    if prng is PRNG.PCG_XSH_RR:
+        print(f"Using PCG_XSH_RR with increment {increment}, method {pcg_method.name}")
 
     if prng is PRNG.FAIL:
         # Generate a sequence of zeros
@@ -48,10 +57,22 @@ def run_test_suite(count, seed, increment, prng):
     elif prng is PRNG.PCG_XSH_RR:
         # Create and initialize PCG_XSH_RR class and generate random numbers
         rnd = PCG_XSH_RR(None, increment=increment)
-        count_int32 = -(count // -4)  # Number of int32 values needed to get the required number of bytes
         with _suppress_warnings():
             rnd.init(random.Random().randrange(-2**63, 2**63 - 1) if seed is None else seed)
-            sequence = np.asarray([rnd.randint32() for _ in range(count_int32)], dtype=np.int32).view(np.uint8)[:count]
+            if pcg_method is PCGMethods.RANDINT32:
+                sequence = np.asarray(
+                    [rnd.randint32() for _ in range(-(count // -4))],
+                    dtype=np.int32
+                ).view(np.uint8)[:count]
+            elif pcg_method is PCGMethods.RANDINT64:
+                sequence = np.asarray(
+                    [rnd.randint64() for _ in range(-(count // -8))],
+                    dtype=np.int64
+                ).view(np.uint8)[:count]
+            elif pcg_method is PCGMethods.RANDRANGE:
+                sequence = np.asarray([rnd.randrange(0, 2**8) for _ in range(count)], dtype=np.uint8)
+            else:
+                raise ValueError(f"{pcg_method} not implemented")
     elif prng is PRNG.PYTHON:
         # Create Random class and generate random numbers
         rnd = random.Random(seed)
@@ -85,16 +106,25 @@ def main():
     parser = argparse.ArgumentParser(description='Run a PRNG test suite')
     parser.add_argument('--prng', choices=[prng.name.lower() for prng in PRNG], default=PRNG.PCG_XSH_RR.name.lower(),
                         help='the PRNG to test (default: %(default)s)')
-    parser.add_argument('--count', default=1000, type=int,
-                        help='number of random bytes to test (nistrng chosen default: %(default)s)')
     parser.add_argument('--seed', default=None, type=int,
                         help='seed for the PRNG (random seed by default)')
+    parser.add_argument('--count', default=1000, type=int,
+                        help='number of random bytes to test (nistrng chosen default: %(default)s)')
     parser.add_argument('--increment', default=PCG_XSH_RR.DEFAULT_INCREMENT, type=int,
                         help='increment used by PCG_XSH_RR (default: %(default)s)')
+    parser.add_argument('--pcg-method', choices=[method.name.lower() for method in PCGMethods],
+                        default=PCGMethods.RANDINT32.name.lower(),
+                        help='method used by PCG_XSH_RR (default: %(default)s)')
     args = parser.parse_args()
 
     # Run test suite
-    run_test_suite(args.count, args.seed, args.increment, PRNG[args.prng.upper()])
+    run_test_suite(
+        PRNG[args.prng.upper()],
+        args.seed,
+        args.count,
+        increment=args.increment,
+        pcg_method=PCGMethods[args.pcg_method.upper()]
+    )
 
 
 if __name__ == '__main__':

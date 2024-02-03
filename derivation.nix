@@ -62,7 +62,6 @@ buildPythonPackage rec {
     "artiq"
     "sipyco"
     "trap-dac-utils"
-    "libffi"
     "llvmlite<0.40.0" # Limit version, see https://gitlab.com/duke-artiq/dax/-/issues/144
   ];
 

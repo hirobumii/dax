@@ -306,11 +306,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1706552109,
-        "narHash": "sha256-3YEQGclCYx1g7gEINRLsLdEJldaO54aDbzLOWmrFHE4=",
+        "lastModified": 1707011424,
+        "narHash": "sha256-T259JDDdDq/i8WswldstQ4bBShfL/DG5cP09jPwSaRY=",
         "ref": "refs/heads/master",
-        "rev": "d40de97cbd92b6d70234cb561e28407bc4da0506",
-        "revCount": 290,
+        "rev": "2c399c12b207e9edb8e55323a8fd0ee925dad778",
+        "revCount": 294,
         "type": "git",
         "url": "https://gitlab.com/duke-artiq/trap-dac-utils.git"
       },

@@ -5,9 +5,6 @@ channels:
   - conda-forge
 dependencies:
   # DAX dependencies
-  - trap-dac-utils
-  - artiq
-  - sipyco
   - numpy
   - scipy
   - pyvcd
@@ -18,8 +15,10 @@ dependencies:
   - h5py
   - networkx
   - sortedcontainers
-  - pyqt
-  - libffi
+  - artiq
+  - sipyco
+  - trap-dac-utils
+  # Others
   - llvmlite<0.40.0 # Limit version, see https://gitlab.com/duke-artiq/dax/-/issues/144
   # Packages required for testing
   - pytest

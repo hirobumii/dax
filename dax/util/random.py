@@ -20,7 +20,7 @@ class PCG_XSH_RR:
     on the host. To suppress warnings, use a context as shown below:
 
         with np.testing.suppress_warnings() as sup:
-            sup.filter(RuntimeWarning, "overflow encountered in long_scalars")
+            sup.filter(RuntimeWarning, "overflow encountered in .*")
             ...
     """
 

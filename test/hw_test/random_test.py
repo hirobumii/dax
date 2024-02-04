@@ -14,7 +14,7 @@ _SEED = np.int64(0x4d595df4d0f33173)
 
 def _suppress_warnings():
     sup = np.testing.suppress_warnings()
-    sup.filter(RuntimeWarning, "overflow encountered in long_scalars")
+    sup.filter(RuntimeWarning, "overflow encountered in .*")
     return sup
 
 

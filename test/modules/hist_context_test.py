@@ -63,6 +63,31 @@ class HistogramContextTestCase(unittest.TestCase):
         # Close managers
         self.managers.close()
 
+    def test_config_state_detection_threshold(self):
+        # Get the default threshold
+        default_threshold = self.s.registry.find_interface(DetectionInterface).get_state_detection_threshold()
+        self.assertEqual(self.h._default_state_detection_threshold, default_threshold)
+        self.assertEqual(self.h._state_detection_threshold, default_threshold)
+
+        for threshold in [0, 1, 100, 100000, np.int32(1000)]:
+            # Configure a new threshold and test
+            self.h.config_state_detection_threshold(threshold)
+            self.assertEqual(self.h._state_detection_threshold, threshold)
+
+    def test_reset_state_detection_threshold(self):
+        # Get the default threshold
+        default_threshold = self.s.registry.find_interface(DetectionInterface).get_state_detection_threshold()
+        self.assertEqual(self.h._default_state_detection_threshold, default_threshold)
+        self.assertEqual(self.h._state_detection_threshold, default_threshold)
+
+        # Set some different threshold and test
+        threshold = default_threshold + 1
+        self.h.config_state_detection_threshold(threshold)
+        self.assertEqual(self.h._state_detection_threshold, threshold)
+        # Verify we can reset the state detection threshold
+        self.h.reset_state_detection_threshold()
+        self.assertEqual(self.h._state_detection_threshold, default_threshold)
+
     def test_data_context_types(self):
         self.assertIsInstance(self.h, DataContextInterface)
         self.assertIsInstance(HistogramContextError(), DataContextError)

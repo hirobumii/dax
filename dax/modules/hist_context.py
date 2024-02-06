@@ -95,6 +95,7 @@ class HistogramContext(DaxModule, DataContextInterface):
     _state_probability_plot_key: str
     _state_parity_plot_key: str
     _plot_group: str
+    _default_state_detection_threshold: int
     _state_detection_threshold: int
 
     def build(self, *,  # type: ignore[override]
@@ -176,8 +177,34 @@ class HistogramContext(DaxModule, DataContextInterface):
     def post_init(self) -> None:
         # Obtain the state detection threshold
         detection = self.registry.find_interface(DetectionInterface)  # type: ignore[misc]
-        self._state_detection_threshold = detection.get_state_detection_threshold()
-        self.update_kernel_invariants('_state_detection_threshold')
+        self._default_state_detection_threshold = detection.get_state_detection_threshold()
+        self._state_detection_threshold = self._default_state_detection_threshold
+        self.update_kernel_invariants('_default_state_detection_threshold', '_state_detection_threshold')
+
+    """Configuration functions"""
+
+    @rpc
+    def config_state_detection_threshold(self, threshold):  # type: (int) -> None
+        """Configure the state detection threshold.
+
+        This is an RPC function that allows users to configure the state detection threshold at runtime.
+        The state detection threshold attribute is protected and marked as kernel invariant, but is only used in RPC
+        functions. Hence, the threshold can still be changed on the host while the kernel is running.
+
+        Note that this configuration is not persistent. Persistent changes to this setting should be handled in the
+        implementation of the :class:`DetectionInterface`.
+        """
+        assert isinstance(threshold, (int, np.int32)), 'Threshold must be of type int/np.int32'
+        self._state_detection_threshold = threshold
+
+    @rpc
+    def reset_state_detection_threshold(self):  # type: () -> None
+        """Reset the state detection threshold to its default.
+
+        This function resets the state detection threshold to its default value, which is the value obtained from the
+        :class:`DetectionInterface`.
+        """
+        self._state_detection_threshold = self._default_state_detection_threshold
 
     """Data handling functions"""
 

@@ -217,12 +217,13 @@ def enable_dax_sim(ddb: typing.Dict[str, typing.Any], *,
             used_ports: typing.Set[int] = set()
 
             for k, v in ddb.items():
+                aliases = _get_aliases(k, ddb)
                 if config_data.is_excluded(k):
                     _logger.debug(f'Excluded entry "{k}"')
                 else:
                     try:
                         # Mutate entry in-place
-                        _mutate_ddb_entry(k, v, config=config_data, used_ports=used_ports)
+                        _mutate_ddb_entry(k, v, config=config_data, used_ports=used_ports, aliases=aliases)
                     except Exception as e:
                         # Log exception to provide more context
                         _logger.exception(e)
@@ -261,10 +262,11 @@ def enable_dax_sim(ddb: typing.Dict[str, typing.Any], *,
 
 def _mutate_ddb_entry(key: str, value: typing.Any, *,
                       config: _ConfigData,
-                      used_ports: typing.Set[int]) -> typing.Any:
+                      used_ports: typing.Set[int], aliases: typing.Set[str]) -> typing.Any:
     """Mutate a device DB entry to use it for simulation."""
 
     assert isinstance(key, str), 'The key must be of type str'
+    assert all(isinstance(a, str) for a in aliases), 'The aliases mus all be of type str'
 
     if isinstance(value, dict):  # If value is a dict, further processing is needed
         # Get the type entry of this value
@@ -274,7 +276,7 @@ def _mutate_ddb_entry(key: str, value: typing.Any, *,
 
         # Mutate entry
         if type_ == 'local':
-            _mutate_local(key, value, config=config)
+            _mutate_local(key, value, config=config, aliases=aliases)
         elif type_ == 'controller':
             _mutate_controller(key, value, config=config, used_ports=used_ports)
         else:
@@ -284,7 +286,8 @@ def _mutate_ddb_entry(key: str, value: typing.Any, *,
     return value
 
 
-def _mutate_local(key: str, value: typing.Dict[str, typing.Any], *, config: _ConfigData) -> None:
+def _mutate_local(key: str, value: typing.Dict[str, typing.Any], *,
+                  config: _ConfigData, aliases: typing.Set[str]) -> None:
     """Mutate a device DB local entry to use it for simulation."""
 
     # Add simulation arguments to normal arguments
@@ -301,6 +304,9 @@ def _mutate_local(key: str, value: typing.Dict[str, typing.Any], *, config: _Con
 
     # Add key of the device to the device arguments
     arguments['_key'] = key
+
+    # Add alias of the device to the device arguments
+    arguments['_aliases'] = aliases
 
     if key == config.core_device:
         # Set the host of the core device to localhost
@@ -412,3 +418,58 @@ def _start_moninj_service(*, port: int = dax.util.moninj.MonInjDummyService.DEFA
     subprocess.Popen([sys.executable, '-m', 'dax.util.moninj', '--port', f'{port}', '--auto-close', '1'],
                      stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                      close_fds=True, start_new_session=True, creationflags=getattr(subprocess, 'DETACHED_PROCESS', 0))
+
+
+def _get_aliases(key: str, ddb: typing.Dict[str, typing.Any]) -> typing.Set[str]:
+    """Recursively resolve aliases until we find the unique device name.
+
+    :param key: The value to resolve
+    :param ddb: The device.db to resolve with
+    :return: The list of aliases pointing to the provided key
+    :raises LookupError: Raised if an alias loop was detected in the trace while resolving
+    :raises TypeError: Raised if a value returned an unexpected type
+    :raises ValueError: Raised if multiple aliases are found for the same value
+    """
+
+    assert isinstance(key, str), 'Value must be of type str'
+    assert isinstance(ddb, dict), 'The device DB argument must be a dict'
+
+    aliases = __get_aliases(key, ddb, set())
+
+    return aliases
+
+
+def __get_aliases(key: str, ddb: typing.Dict[str, typing.Any], trace: typing.Set[str] = set()) -> typing.Set[str]:
+    """Recursively resolve aliases until we find the unique device name.
+
+    :param key: The value to resolve
+    :param ddb: The device.db to resolve with
+    :param trace: The set of previously searched keys
+    :return: The list of aliases pointing to the provided key
+    :raises LookupError: Raised if an alias loop was detected in the trace while resolving
+    :raises TypeError: Raised if a value returned an unexpected type
+    :raises ValueError: Raised if multiple aliases are found for the same value
+    """
+
+    assert isinstance(key, str), 'Value must be of type str'
+    assert isinstance(ddb, dict), 'The device DB argument must be a dict'
+    assert isinstance(trace, set), 'The trace argument must be a set'
+    # Check if we are not stuck in a loop
+    if key in trace:
+        # We are in an alias loop
+        raise LookupError(f'Key "{key}" caused an alias loop')
+    # Add key to the trace
+    trace.add(key)
+
+    # Get all aliases for given key
+    keys: typing.Any = [k for k, v in ddb.items() if v == key]
+
+    # Get aliases pointing to the key by building trace
+    for k in keys:
+        if isinstance(k, str):
+            __get_aliases(k, ddb, trace)
+        else:
+            # We ended up with an unexpected type
+            raise TypeError(f'Value "{k}" returned an unexpected type')
+
+    return trace

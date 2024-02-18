@@ -54,6 +54,19 @@ _DEVICE_DB = {
         'port': 3,
         'command': 'bar -p {port} --bind {bind}'
     },
+    'controller3': {
+        'type': 'controller',
+        'host': 'some_host',
+        'port': 4,
+        'sim_command': 'bar -p {port} --bind {bind}'
+    },
+    'controller4': {
+        'type': 'controller',
+        'host': 'some_host',
+        'port': 5,
+        'command': 'foo -p {port} --bind {bind} --some-arg',
+        'sim_command': 'bar -p {port} --bind {bind}'
+    },
 }
 
 
@@ -236,9 +249,11 @@ class DdbTestCase(unittest.TestCase):
                                 f'Device module was not correctly updated: {module}')
             elif type_ == 'controller':
                 self.assertTrue(v['host'] == localhost, 'Controller host was not correctly updated')
-                command = v['command']
-                for arg in dax.sim.ddb._SIMULATION_ARGS:
-                    self.assertIn(arg, command, 'Controller command arguments were not correctly updated')
+                if 'sim_command' in v:
+                    self.assertEqual(v['command'], v['sim_command'])
+                else:
+                    for arg in dax.sim.ddb._SIMULATION_ARGS:
+                        self.assertIn(arg, v['command'], 'Controller command arguments were not correctly updated')
             else:
                 self.fail('Internal exception, this statement should not have been reached')
 

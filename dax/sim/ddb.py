@@ -146,6 +146,11 @@ def enable_dax_sim(ddb: typing.Dict[str, typing.Any], *,
     Excluded keys will not be mutated at all, and users are responsible for providing the correct arguments.
     Disabled keys will be removed from the device DB.
 
+    For entries in the device DB that are controllers, the ``'command'`` entry will be mutated by adding
+    ``--simulation`` and ``--no-localhost-bind`` arguments. This assumes that the controller supports simulation.
+    Alternatively, a ``'sim_command'`` key can be added to the device DB entry of a controller which specifies the
+    exact command that should be used to start the controller in simulation.
+
     The DAX.sim package provides a limited list of simulated coredevice drivers.
     Additional packages with simulated coredevice drivers can be added using the configuration files.
     If no coredevice driver was found, the device will be assigned a generic driver.
@@ -358,31 +363,39 @@ def _mutate_controller(key: str, value: typing.Dict[str, typing.Any], *,
                        config: _ConfigData, used_ports: typing.Set[int]) -> None:
     """Mutate a device DB controller entry to use it for simulation."""
 
-    # Get the command of this controller
-    command: typing.Any = value.get('command')
+    # Get the sim command for this controller
+    command: typing.Any = value.get('sim_command')
 
-    if command is None:
-        # No command was set
-        _logger.debug(f'Controller "{key}": no command found')
-    elif isinstance(command, str):
-        # Check for the bind and port argument
-        if any(s not in command for s in ['--bind', '{bind}']):
-            raise ValueError(f'Controller "{key}" is missing the "--bind {{bind}}" argument')
-        if '{port}' not in command:
-            _logger.warning(f'Controller "{key}" is missing the "--port {{port}}" argument')
-        # See which simulation arguments are not present
-        args: typing.List[str] = [a for a in _SIMULATION_ARGS if a not in command]
-        if args:
-            # Add simulation arguments
-            sim_args: str = ' '.join(args)
-            value['command'] = f'{command} {sim_args}'
-            _logger.debug(f'Controller "{key}": added simulation argument(s) "{sim_args}" to command')
-        else:
-            # No simulation arguments added
-            _logger.debug(f'Controller "{key}": command not modified')
+    if isinstance(command, str):
+        # Use sim command without modification
+        _logger.debug(f'Controller "{key}": using sim command')
+        value['command'] = command
     else:
-        # Command was not of type str
-        raise TypeError(f'The command key of controller "{key}" must be of type str')
+        # Get the "regular" command of this controller
+        command = value.get('command')
+
+        if command is None:
+            # No command was set
+            _logger.debug(f'Controller "{key}": no command found')
+        elif isinstance(command, str):
+            # Check for the bind and port argument
+            if any(s not in command for s in ['--bind', '{bind}']):
+                raise ValueError(f'Controller "{key}" is missing the "--bind {{bind}}" argument')
+            if '{port}' not in command:
+                _logger.warning(f'Controller "{key}" is missing the "--port {{port}}" argument')
+            # See which simulation arguments are not present
+            args: typing.List[str] = [a for a in _SIMULATION_ARGS if a not in command]
+            if args:
+                # Add simulation arguments
+                sim_args: str = ' '.join(args)
+                value['command'] = f'{command} {sim_args}'
+                _logger.debug(f'Controller "{key}": added simulation argument(s) "{sim_args}" to command')
+            else:
+                # No simulation arguments added
+                _logger.debug(f'Controller "{key}": command not modified')
+        else:
+            # Command was not of type str
+            raise TypeError(f'The command key of controller "{key}" must be of type str')
 
     # Set controller to run on localhost
     if 'host' not in value:

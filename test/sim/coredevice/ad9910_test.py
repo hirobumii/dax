@@ -11,6 +11,11 @@ import dax.sim.coredevice.urukul
 import dax.sim.coredevice.ad9910
 from dax.util.artiq_version import ARTIQ_MAJOR_VERSION
 
+if ARTIQ_MAJOR_VERSION >= 7:
+    from artiq.coredevice.urukul import DEFAULT_PROFILE
+else:
+    DEFAULT_PROFILE = 0
+
 import test.sim.coredevice._compile_testcase as compile_testcase
 from test.environment import CI_ENABLED
 
@@ -148,6 +153,24 @@ class AD9910TestCase(dax.sim.test_case.PeekTestCase):
         self._test_uninitialized()
         self.env.dut.set_mu(2 ** 30)
         self.expect(self.env.dut, 'phase_mode', '00')
+
+    def test_write64(self):
+        self._test_uninitialized()
+        prev_profile = DEFAULT_PROFILE
+        for _ in range(_NUM_SAMPLES):
+            f = self.rng.uniform(0 * MHz, 400 * MHz)
+            p = self.rng.randrange(2 ** 16)
+            a = self.rng.randrange(2 ** 14)
+            profile = self.rng.randrange(8)
+            self.env.dut.write64(0x0E + profile, (a << 16) | (p & 0xffff), self.env.dut.frequency_to_ftw(f))
+            if prev_profile == profile:
+                self.env.dut.cpld.io_update.pulse_mu(8)
+            else:
+                self.env.dut.cpld.set_profile(profile)
+                prev_profile = profile
+            self.expect_close(self.env.dut, 'freq', f, places=0)
+            self.expect(self.env.dut, 'phase', self.env.dut.pow_to_turns(p))
+            self.expect(self.env.dut, 'amp', self.env.dut.asf_to_amplitude(a))
 
     def test_set_mu(self):
         self._test_uninitialized()
@@ -378,6 +401,7 @@ class CompileTestCase(compile_testcase.CoredeviceCompileTestCase):
         'power_down': {'bits': 0},
         'set_phase_mode': {'phase_mode': 0},
         'write_ram': {'data': [0] * 1024},
+        'write64': {'addr': 0x0E, 'data_high': 0, 'data_low': 0},
         'set_mu': {'ftw': 0},
         'set_profile_ram': {'start': 0, 'end': 1023},
         'frequency_to_ftw': {'frequency': 0.0},
@@ -402,7 +426,7 @@ class CompileTestCase(compile_testcase.CoredeviceCompileTestCase):
         'set_sync': {'in_delay': 0, 'window': 0},
         'cfg_sw': {'state': False},
     }
-    FN_EXCLUDE = {'write16', 'write32', 'write64', 'read16', 'read32', 'read64',
+    FN_EXCLUDE = {'write16', 'write32', 'read16', 'read32', 'read64',
                   'read_ram', 'measure_io_update_alignment'}
     DEVICE_DB = _DEVICE_DB
 

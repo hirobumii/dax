@@ -31,6 +31,18 @@ _PHASE_MODE_DICT = {m: f'{m:02b}' for m in [PHASE_MODE_CONTINUOUS, PHASE_MODE_AB
 _RAM_DEST_DICT = {m: f'{m:02b}' for m in [RAM_DEST_FTW, RAM_DEST_POW, RAM_DEST_ASF, RAM_DEST_POWASF]}
 """RAM destination conversion dict."""
 
+_ADDR_TO_PROFILE = {
+    0x0E: 0,
+    0x0F: 1,
+    0x10: 2,
+    0x11: 3,
+    0x12: 4,
+    0x13: 5,
+    0x14: 6,
+    0x15: 7,
+}
+"""Dict to convert an address to a profile."""
+
 
 @dataclasses.dataclass
 class _SingleToneProfile:
@@ -217,9 +229,27 @@ class AD9910(DaxSimDevice):
     def read64(self, addr: TInt32) -> TInt64:
         raise NotImplementedError
 
+    def _write64(self, addr: TInt32, data_high: TInt32, data_low: TInt32):
+        """Support ``write64()`` for single-tone profiles.
+
+        This is based on the assumption that writes to profile registers are actually single-tone profile writes and
+        not RAM profile writes. We think that is a safe assumption because RAM profile writes are already well isolated
+        in :func:`set_profile_ram` while single-tone profile writes are embedded in :func:`set_mu` which users might
+        want to customize.
+        """
+        if addr in _ADDR_TO_PROFILE:
+            # Convert values to SI units
+            frequency = self.ftw_to_frequency(int32(data_low))
+            phase = self.pow_to_turns(int32(data_high) & 0xFFFF)
+            amplitude = self.asf_to_amplitude((int32(data_high) >> 16) & 0x3FFF)
+            # Write registers
+            self._reg.single_tone_profiles[_ADDR_TO_PROFILE[addr]].write(frequency, phase, amplitude)
+        else:
+            raise NotImplementedError
+
     @kernel
     def write64(self, addr: TInt32, data_high: TInt32, data_low: TInt32):
-        raise NotImplementedError
+        self._write64(addr, data_high, data_low)
 
     @kernel
     def write_ram(self, data: TList(TInt32)):  # type: ignore[valid-type]

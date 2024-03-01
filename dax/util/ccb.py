@@ -397,7 +397,7 @@ class CcbTool(CcbToolBase):
                       sliding_window: typing.Optional[int] = None,
                       subsample: typing.Optional[int] = None,
                       multiplier: typing.Optional[float] = None,
-                      plot_names: typing.Optional[str] = None,
+                      plot_names: typing.Union[None, str, typing.Sequence[str]] = None,
                       title: typing.Optional[str] = None,
                       x_label: typing.Optional[str] = None,
                       y_label: typing.Optional[str] = None,
@@ -418,7 +418,8 @@ class CcbTool(CcbToolBase):
         :param sliding_window: Only show the latest data points
         :param subsample: Subsample data by the given factor before plotting
         :param multiplier: Multiply data before plotting
-        :param plot_names: Base names of the plots (numbered automatically, formatting with ``'{index}'`` possible)
+        :param plot_names: A list of names or a single base name for the plots (numbered automatically,
+            formatting with ``'{index}'`` possible for single base name)
         :param title: Graph title
         :param x_label: X-axis label
         :param y_label: Y-axis label
@@ -498,7 +499,7 @@ class CcbTool(CcbToolBase):
     def plot_hist_multi(self, name: str, y: str, *,
                         x: typing.Optional[str] = None,
                         index: typing.Union[None, int, typing.Collection[int]] = None,
-                        plot_names: typing.Optional[str] = None,
+                        plot_names: typing.Union[None, str, typing.Sequence[str]] = None,
                         title: typing.Optional[str] = None,
                         x_label: typing.Optional[str] = None,
                         y_label: typing.Optional[str] = None,
@@ -511,7 +512,8 @@ class CcbTool(CcbToolBase):
         :param y: Histogram dataset (multiple histograms)
         :param x: Bin boundaries dataset
         :param index: A single or multiple indices of the results to plot (default plots all)
-        :param plot_names: Base names of the plots (numbered automatically, formatting with ``'{index}'`` possible)
+        :param plot_names: A list of names or a single base name for the plots (numbered automatically,
+            formatting with ``'{index}'`` possible for single base name)
         :param title: Graph title
         :param x_label: X-axis label
         :param y_label: Y-axis label

@@ -72,6 +72,7 @@ A collection of utilities that might be handy for any ARTIQ project.
 
 ## Resources
 
+- [Home page](https://gitlab.com/duke-artiq/dax)
 - [Wiki](https://gitlab.com/duke-artiq/dax/-/wikis/home)
 - [API reference](https://duke-artiq.gitlab.io/dax/)
 - [DAX example project](https://gitlab.com/duke-artiq/dax-example)
@@ -131,19 +132,29 @@ The major version number of DAX matches the version of the targeted ARTIQ releas
 
 ## Testing
 
-Use pytest (installed separately) to run the DAX unit tests.
+Use pytest to run the DAX unit tests.
+The flake in this repository has a default devshell that can be used for development and testing.
 
 ```shell
 pytest
 ```
 
+## Benchmarks
+
+This repository comes with some benchmarks that can be found in [benches/](./benches/).
+The flake in this repository contains a `benches` devshell that can be used to run the benchmarks.
+
 ## Main contributors
 
-- Leon Riesebos (formerly Duke University)
+- Leon Riesebos (formerly Duke University, Duke email not active anymore)
 - Brad Bondurant (Duke University)
+
+To get in touch, please use the Matrix chat linked on the [DAX home page](https://gitlab.com/duke-artiq/dax)
+or reach out to contributors directly using a commit email address.
 
 ## Publications
 
+- Dissertation Leon Riesebos: [Software Architectures for Real-Time Quantum Control Systems (2022)](https://hdl.handle.net/10161/26808)
 - DAX system: [Modular Software for Real-Time Quantum Control Systems (2022)](https://doi.org/10.1109/QCE53715.2022.00077)
 - DAX.sim: [Functional Simulation of Real-Time Quantum Control Software (2022)](https://doi.org/10.1109/QCE53715.2022.00076)
   - [QCE22 Best Paper Award, Track: Quantum Systems Software](https://qce.quantum.ieee.org/2022/technical-papers-program)

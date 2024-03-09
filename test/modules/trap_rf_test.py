@@ -228,9 +228,38 @@ class TrapRfTestCase(dax.sim.test_case.PeekTestCase):
                 self.env.trap_rf.safety_ramp_down()
                 self.assertFalse(self.env.trap_rf.is_enabled(), 'Trap RF enabled flag not set correctly')
 
+    def test_get_freq_fallback(self):
+        with self.assertRaises(KeyError):
+            self.env.trap_rf.get_freq()
+        self.assertEqual(self.env.trap_rf.get_freq(fallback=True), self.env.trap_rf.get_resonance_freq())
+
+    def test_get_amp_fallback(self):
+        with self.assertRaises(KeyError):
+            self.env.trap_rf.get_amp()
+        self.assertEqual(self.env.trap_rf.get_amp(fallback=True), self.env.trap_rf.db_to_dbm(self.env.trap_rf._MIN_AMP))
+
+    def test_get_functions(self):
+        self.assertEqual(self.env.trap_rf.get_max_amp(), self.env.trap_rf.db_to_dbm(self.env.trap_rf._MAX_AMP))
+        self.assertEqual(self.env.trap_rf.get_ramp_slope(), self.env.trap_rf._default_ramp_slope)
+        self.assertEqual(self.env.trap_rf.get_resonance_freq(), self.env.trap_rf._default_resonance_freq)
+        self.assertEqual(self.env.trap_rf.get_resonance_diff(), self.env.trap_rf._default_resonance_diff)
+        self.assertEqual(self.env.trap_rf.get_ramp_compression(), self.env.trap_rf._DEFAULT_RAMP_COMPRESSION)
+
     def test_update_functions(self):
-        self.env.trap_rf.update_max_amp(-20.0)
-        self.env.trap_rf.update_ramp_slope(2 * dB)
-        self.env.trap_rf.update_resonance_freq(40 * MHz)
-        self.env.trap_rf.update_resonance_diff(1 * MHz)
-        self.env.trap_rf.update_ramp_compression(True)
+        max_amp = -20.0
+        ramp_slope = 2 * dB
+        resonance_freq = 40 * MHz
+        resonance_diff = 1 * MHz
+        compression = True
+
+        self.env.trap_rf.update_max_amp(max_amp)
+        self.env.trap_rf.update_ramp_slope(ramp_slope)
+        self.env.trap_rf.update_resonance_freq(resonance_freq)
+        self.env.trap_rf.update_resonance_diff(resonance_diff)
+        self.env.trap_rf.update_ramp_compression(compression)
+
+        self.assertEqual(self.env.trap_rf.get_max_amp(), max_amp)
+        self.assertEqual(self.env.trap_rf.get_ramp_slope(), ramp_slope)
+        self.assertEqual(self.env.trap_rf.get_resonance_freq(), resonance_freq)
+        self.assertEqual(self.env.trap_rf.get_resonance_diff(), resonance_diff)
+        self.assertEqual(self.env.trap_rf.get_ramp_compression(), compression)

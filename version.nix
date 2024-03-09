@@ -1,10 +1,13 @@
-{ pkgs, src }:
+{ stdenv
+, src
+, git
+}:
 
-with pkgs;
 let
   dax-version = stdenv.mkDerivation {
     name = "dax-version";
     inherit src;
+
     buildPhase = ''
       if [ -d .git ]
       then
@@ -15,9 +18,11 @@ let
         VERSION="0+unknown"
       fi;
     '';
+
     installPhase = ''
       echo -n $VERSION > $out
     '';
   };
+
 in
 builtins.readFile dax-version

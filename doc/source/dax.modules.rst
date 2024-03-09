@@ -9,6 +9,14 @@ dax.modules.beam\_manager module
     :undoc-members:
     :show-inheritance:
 
+dax.modules.cool\_context module
+-----------------------------
+
+.. automodule:: dax.modules.cool_context
+    :members:
+    :undoc-members:
+    :show-inheritance:
+
 dax.modules.cpld\_init module
 -----------------------------
 

@@ -477,18 +477,13 @@ class TrapDcModule(DaxModule):
         self._zotino = self.get_device(key, artiq.coredevice.zotino.Zotino)
         self.update_kernel_invariants('_zotino')
 
-        # Get the solution path
-        self._solution_path = pathlib.Path(solution_path)
-
-        # map file is the relative map file path
-        self._map_file = pathlib.Path(map_file)
-
         # Initialize Zotino Reader
-        self._reader = ZotinoReader(
-            self._solution_path, self._map_file)
-
+        self._reader = ZotinoReader(pathlib.Path(solution_path), pathlib.Path(map_file))
+        # List of smart DMA submodules
         self._smart_dmas = []
-
+        # Dynamic initialization function
+        self._record_smart_dma_fn = self._nop  # Required workaround for https://github.com/m-labs/artiq/issues/1669
+        # Store init kernel flag
         self._init_kernel = init_kernel
 
     @host_only
@@ -509,12 +504,22 @@ class TrapDcModule(DaxModule):
             self.init_kernel()
 
     @kernel
+    def _nop(self) -> TNone:
+        """Nop function to satisfy the compiler"""
+        pass
+
+    @kernel
+    def _record_smart_dma(self) -> TNone:
+        """Record smart dma traces, for :func:`init_kernel`."""
+        self.core.reset()
+        for smart_dma in self._smart_dmas:
+            smart_dma.update_dma()
+        self.core.wait_until_mu(now_mu())
+
+    @kernel
     def init_kernel(self) -> TNone:
-        """Init kernel function used to update the dma based on the comparison"""
-        # Need this line to work around https://github.com/m-labs/artiq/issues/1669
-        if len(self._smart_dmas) > 0:
-            for smart_dma in self._smart_dmas:
-                smart_dma.update_dma()
+        """Init kernel function"""
+        self._record_smart_dma_fn()
 
     @host_only
     def post_init(self) -> None:
@@ -558,6 +563,8 @@ class TrapDcModule(DaxModule):
         # If this is changed, smart dma is not guaranteed to work for multiple instances
         smart_dma = cls(self, "smart_dma", trap_dc=self, config=config, *args, **kwargs)
         self._smart_dmas.append(smart_dma)
+        # Set record function
+        self._record_smart_dma_fn = self._record_smart_dma
         return smart_dma
 
     @host_only
@@ -883,6 +890,14 @@ class TrapDcModule(DaxModule):
         for val in line:
             self._zotino.bus.write(val)
         self._zotino.load()
+
+    @kernel
+    def set_leds(self, leds: TInt32):
+        """ Sets the states of the 8 user LEDs on the Zotino.
+
+        :param leds: 8-bit word with LED state
+        """
+        self._zotino.set_leds(leds)
 
     @host_only
     def list_map_labels(self) -> typing.Sequence[str]:

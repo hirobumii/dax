@@ -112,7 +112,7 @@ class AD53xxPeekTestCase(dax.sim.test_case.PeekTestCase):
     def test_gain(self):
         self._test_uninitialized()
         for _ in range(_NUM_SAMPLES):
-            g = self.rng.randrange(0xFFFF)
+            g = self.rng.randrange(2**16)
             c = self.rng.randrange(self._NUM_CHANNELS)
             self.env.dut.write_gain_mu(c, g)
             self.env.dut.load()

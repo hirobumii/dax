@@ -108,6 +108,14 @@ dax.util.output module
     :undoc-members:
     :show-inheritance:
 
+dax.util.random module
+----------------------
+
+.. automodule:: dax.util.random
+    :members:
+    :undoc-members:
+    :show-inheritance:
+
 dax.util.sub\_experiment module
 -------------------------------
 

@@ -7,7 +7,7 @@ from unittest.mock import Mock, call
 
 from artiq.experiment import HasEnvironment, Experiment
 import artiq.coredevice.edge_counter
-import artiq.coredevice.ttl  # type: ignore[import]
+import artiq.coredevice.ttl
 import artiq.coredevice.core
 from artiq import __version__ as _artiq_version
 
@@ -1388,6 +1388,27 @@ class DaxModuleBaseTestCase(unittest.TestCase):
         self.assertIsNone(s.setattr_dataset_sys(key, default=80, fallback=81, data_store=False))
         self.assertEqual(s.get_dataset_sys(key), 80,
                          'setattr_dataset_sys() did not write the default value to the dataset')
+
+        for key in ['foo#', ' foo', 'foo ', '2ab']:  # Bad identifiers
+            with self.assertRaises(ValueError):
+                s.setattr_dataset_sys(key)
+            with self.assertRaises(ValueError):
+                s.setattr_dataset_sys('foo', attr_name=key)
+
+        key = 'key9'
+        attr_name = 'foo'
+        value = 4
+        s.setattr_dataset_sys(key, attr_name=attr_name)
+        for k in [key, attr_name]:
+            self.assertNotIn(k, s.kernel_invariants)
+        s.set_dataset_sys(key, value, data_store=False)  # Set dataset
+        s.setattr_dataset_sys(key, attr_name=attr_name)
+        self.assertIn(attr_name, s.kernel_invariants)
+        self.assertNotIn(key, s.kernel_invariants)
+        self.assertFalse(s.hasattr(key))
+        self.assertTrue(s.hasattr(attr_name))
+        self.assertFalse(hasattr(s, key))
+        self.assertEqual(getattr(s, attr_name, None), value)
 
         # Check data store calls
         self.assertListEqual(s.data_store.method_calls, [call.set(s.get_system_key('key3'), 10),

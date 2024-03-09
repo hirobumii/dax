@@ -26,7 +26,6 @@ import dax.sim.ddb
 import dax.sim.device
 import dax.util.logging
 import dax.util.git
-from dax.util.artiq import CloseableManagersTuple
 
 __all__ = ['DaxModule', 'DaxSystem', 'DaxService',
            'DaxClient', 'dax_client_factory']
@@ -474,10 +473,6 @@ class DaxHasSystem(DaxHasKey, abc.ABC):
         :param system_key: The unique system key, used for object identification
         :param kwargs: Keyword arguments forwarded to the :func:`build` function
         """
-        # Inheriting attributes if stand-alone instance of `DaxHasSystem` is created
-        if not isinstance(managers_or_parent, CloseableManagersTuple):
-            self._take_parent_key_attributes(managers_or_parent)
-            self._take_parent_core_attributes(managers_or_parent)
 
         # Call super, which will result in a call to build()
         super(DaxHasSystem, self).__init__(managers_or_parent, *args,

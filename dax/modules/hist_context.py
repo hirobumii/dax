@@ -1502,6 +1502,8 @@ class HistogramAnalyzer:
         assert isinstance(labels, collections.abc.Sequence) or labels is None
         assert isinstance(ext, str)
         assert isinstance(show, bool)
+        assert isinstance(use_offset, bool)
+        assert isinstance(x_label_rotation, int)
 
         # Get the data associated with the provided key
         mean_counts = [np.asarray(p) for p in self.mean_counts[key]]
@@ -1607,6 +1609,8 @@ class HistogramAnalyzer:
         assert isinstance(labels, collections.abc.Sequence) or labels is None
         assert isinstance(ext, str)
         assert isinstance(show, bool)
+        assert isinstance(use_offset, bool)
+        assert isinstance(x_label_rotation, int)
         assert hasattr(self, 'raw'), 'Provided data source does not contain required raw data (DAX<0.4)'
 
         # Get the state probabilities associated with the provided key

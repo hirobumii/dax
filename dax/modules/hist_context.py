@@ -1366,7 +1366,7 @@ class HistogramAnalyzer:
                          ext: str = 'pdf',
                          show: bool = False,
                          use_offset: typing.Optional[bool] = None,
-                         x_label_rotation: float = 0.0,
+                         x_label_rotation: typing.Union[float, int] = 0.0,
                          **kwargs: typing.Any) -> None:
         """Plot the individual state probability graph for a given key.
 
@@ -1475,7 +1475,7 @@ class HistogramAnalyzer:
                         ext: str = 'pdf',
                         show: bool = False,
                         use_offset: typing.Optional[bool] = None,
-                        x_label_rotation: float = 0.0,
+                        x_label_rotation: typing.Union[float, int] = 0.0,
                         **kwargs: typing.Any) -> None:
         """Plot the mean count graph for a given key.
 
@@ -1579,7 +1579,7 @@ class HistogramAnalyzer:
                                ext: str = 'pdf',
                                show: bool = False,
                                use_offset: typing.Optional[bool] = None,
-                               x_label_rotation: float = 0.0,
+                               x_label_rotation: typing.Union[float, int] = 0.0,
                                **kwargs: typing.Any) -> None:
         """Plot the full state probability graph for a given key.
 

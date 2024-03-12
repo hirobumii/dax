@@ -1365,8 +1365,8 @@ class HistogramAnalyzer:
                          fig_size: typing.Optional[typing.Tuple[float, float]] = None,
                          ext: str = 'pdf',
                          show: bool = False,
-                         use_offset: bool = True,
-                         x_label_rotation: int = 0,
+                         use_offset: typing.Optional[bool] = None,
+                         x_label_rotation: float = 0.0,
                          **kwargs: typing.Any) -> None:
         """Plot the individual state probability graph for a given key.
 
@@ -1396,8 +1396,8 @@ class HistogramAnalyzer:
         assert isinstance(labels, collections.abc.Sequence) or labels is None
         assert isinstance(ext, str)
         assert isinstance(show, bool)
-        assert isinstance(use_offset, bool)
-        assert isinstance(x_label_rotation, int)
+        assert isinstance(use_offset, bool) or use_offset is None
+        assert isinstance(x_label_rotation, (float, int))
         assert hasattr(self, 'probabilities'), \
             'Probability data not available, probably because no state detection threshold was provided'
 
@@ -1441,7 +1441,7 @@ class HistogramAnalyzer:
         ax.set_xlabel(x_label)
         ax.set_ylabel(y_label)
         ax.ticklabel_format(axis='x', scilimits=(0, 1), useOffset=use_offset)
-        ax.tick_params(axis='x', rotation=x_label_rotation)
+        ax.tick_params(axis='x', labelrotation=x_label_rotation)
         ax.legend(loc=legend_loc)
 
         # Save, show, and close figure
@@ -1474,8 +1474,8 @@ class HistogramAnalyzer:
                         fig_size: typing.Optional[typing.Tuple[float, float]] = None,
                         ext: str = 'pdf',
                         show: bool = False,
-                        use_offset: bool = True,
-                        x_label_rotation: int = 0,
+                        use_offset: typing.Optional[bool] = None,
+                        x_label_rotation: float = 0.0,
                         **kwargs: typing.Any) -> None:
         """Plot the mean count graph for a given key.
 
@@ -1502,8 +1502,8 @@ class HistogramAnalyzer:
         assert isinstance(labels, collections.abc.Sequence) or labels is None
         assert isinstance(ext, str)
         assert isinstance(show, bool)
-        assert isinstance(use_offset, bool)
-        assert isinstance(x_label_rotation, int)
+        assert isinstance(use_offset, bool) or use_offset is None
+        assert isinstance(x_label_rotation, (float, int))
 
         # Get the data associated with the provided key
         mean_counts = [np.asarray(p) for p in self.mean_counts[key]]
@@ -1547,7 +1547,7 @@ class HistogramAnalyzer:
         ax.set_xlabel(x_label)
         ax.set_ylabel(y_label)
         ax.ticklabel_format(axis='x', scilimits=(0, 1), useOffset=use_offset)
-        ax.tick_params(axis='x', rotation=x_label_rotation)
+        ax.tick_params(axis='x', labelrotation=x_label_rotation)
         ax.legend(loc=legend_loc)
 
         # Save, show, and close figure
@@ -1578,8 +1578,8 @@ class HistogramAnalyzer:
                                fig_size: typing.Optional[typing.Tuple[float, float]] = None,
                                ext: str = 'pdf',
                                show: bool = False,
-                               use_offset: bool = True,
-                               x_label_rotation: int = 0,
+                               use_offset: typing.Optional[bool] = None,
+                               x_label_rotation: float = 0.0,
                                **kwargs: typing.Any) -> None:
         """Plot the full state probability graph for a given key.
 
@@ -1609,8 +1609,8 @@ class HistogramAnalyzer:
         assert isinstance(labels, collections.abc.Sequence) or labels is None
         assert isinstance(ext, str)
         assert isinstance(show, bool)
-        assert isinstance(use_offset, bool)
-        assert isinstance(x_label_rotation, int)
+        assert isinstance(use_offset, bool) or use_offset is None
+        assert isinstance(x_label_rotation, (float, int))
         assert hasattr(self, 'raw'), 'Provided data source does not contain required raw data (DAX<0.4)'
 
         # Get the state probabilities associated with the provided key
@@ -1662,7 +1662,7 @@ class HistogramAnalyzer:
         ax.set_xlabel(x_label)
         ax.set_ylabel(y_label)
         ax.ticklabel_format(axis='x', scilimits=(0, 1), useOffset=use_offset)
-        ax.tick_params(axis='x', rotation=x_label_rotation)
+        ax.tick_params(axis='x', labelrotation=x_label_rotation)
         ax.legend(loc=legend_loc)
 
         # Save, show, and close figure

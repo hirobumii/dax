@@ -1365,6 +1365,8 @@ class HistogramAnalyzer:
                          fig_size: typing.Optional[typing.Tuple[float, float]] = None,
                          ext: str = 'pdf',
                          show: bool = False,
+                         use_offset: typing.Optional[bool] = None,
+                         x_label_rotation: typing.Union[float, int] = 0.0,
                          **kwargs: typing.Any) -> None:
         """Plot the individual state probability graph for a given key.
 
@@ -1383,6 +1385,8 @@ class HistogramAnalyzer:
         :param fig_size: The figure size
         :param ext: Output file extension
         :param show: Show the figure in a popup window (execution blocks until the window is closed)
+        :param use_offset: Use offset for the X-axis
+        :param x_label_rotation: Rotation of the X-axis labels in degrees
         :param kwargs: Keyword arguments for the plot function
         """
         assert isinstance(key, str)
@@ -1392,6 +1396,8 @@ class HistogramAnalyzer:
         assert isinstance(labels, collections.abc.Sequence) or labels is None
         assert isinstance(ext, str)
         assert isinstance(show, bool)
+        assert isinstance(use_offset, bool) or use_offset is None
+        assert isinstance(x_label_rotation, (float, int))
         assert hasattr(self, 'probabilities'), \
             'Probability data not available, probably because no state detection threshold was provided'
 
@@ -1409,6 +1415,7 @@ class HistogramAnalyzer:
             # Sort data based on the given x values
             x_values = np.asarray(x_values)
             ind = x_values.argsort()
+            ind = ind[(ind < min(len(p) for p in probabilities))]  # Remove index if data does not exist
             x_values = x_values[ind]
             probabilities = [p[ind] for p in probabilities]
 
@@ -1433,7 +1440,8 @@ class HistogramAnalyzer:
         # Plot formatting
         ax.set_xlabel(x_label)
         ax.set_ylabel(y_label)
-        ax.ticklabel_format(axis='x', scilimits=(0, 1))
+        ax.ticklabel_format(axis='x', scilimits=(0, 1), useOffset=use_offset)
+        ax.tick_params(axis='x', labelrotation=x_label_rotation)
         ax.legend(loc=legend_loc)
 
         # Save, show, and close figure
@@ -1466,6 +1474,8 @@ class HistogramAnalyzer:
                         fig_size: typing.Optional[typing.Tuple[float, float]] = None,
                         ext: str = 'pdf',
                         show: bool = False,
+                        use_offset: typing.Optional[bool] = None,
+                        x_label_rotation: typing.Union[float, int] = 0.0,
                         **kwargs: typing.Any) -> None:
         """Plot the mean count graph for a given key.
 
@@ -1481,6 +1491,8 @@ class HistogramAnalyzer:
         :param fig_size: The figure size
         :param ext: Output file extension
         :param show: Show the figure in a popup window (execution blocks until the window is closed)
+        :param use_offset: Use offset for the X-axis
+        :param x_label_rotation: Rotation of the X-axis labels in degrees
         :param kwargs: Keyword arguments for the plot function
         """
         assert isinstance(key, str)
@@ -1490,6 +1502,8 @@ class HistogramAnalyzer:
         assert isinstance(labels, collections.abc.Sequence) or labels is None
         assert isinstance(ext, str)
         assert isinstance(show, bool)
+        assert isinstance(use_offset, bool) or use_offset is None
+        assert isinstance(x_label_rotation, (float, int))
 
         # Get the data associated with the provided key
         mean_counts = [np.asarray(p) for p in self.mean_counts[key]]
@@ -1506,6 +1520,7 @@ class HistogramAnalyzer:
             # Sort data based on the given x values
             x_values = np.asarray(x_values)
             ind = x_values.argsort()
+            ind = ind[(ind < min(len(p) for p in mean_counts))]  # Remove index if data does not exist
             x_values = x_values[ind]
             mean_counts = [p[ind] for p in mean_counts]
             stdev_counts = [p[ind] for p in stdev_counts]
@@ -1531,7 +1546,8 @@ class HistogramAnalyzer:
         # Plot formatting
         ax.set_xlabel(x_label)
         ax.set_ylabel(y_label)
-        ax.ticklabel_format(axis='x', scilimits=(0, 1))
+        ax.ticklabel_format(axis='x', scilimits=(0, 1), useOffset=use_offset)
+        ax.tick_params(axis='x', labelrotation=x_label_rotation)
         ax.legend(loc=legend_loc)
 
         # Save, show, and close figure
@@ -1562,6 +1578,8 @@ class HistogramAnalyzer:
                                fig_size: typing.Optional[typing.Tuple[float, float]] = None,
                                ext: str = 'pdf',
                                show: bool = False,
+                               use_offset: typing.Optional[bool] = None,
+                               x_label_rotation: typing.Union[float, int] = 0.0,
                                **kwargs: typing.Any) -> None:
         """Plot the full state probability graph for a given key.
 
@@ -1580,6 +1598,8 @@ class HistogramAnalyzer:
         :param fig_size: The figure size
         :param ext: Output file extension
         :param show: Show the figure in a popup window (execution blocks until the window is closed)
+        :param use_offset: Use offset for the X-axis
+        :param x_label_rotation: Rotation of the X-axis labels in degrees
         :param kwargs: Keyword arguments for the plot function
         """
         assert isinstance(key, str)
@@ -1589,6 +1609,8 @@ class HistogramAnalyzer:
         assert isinstance(labels, collections.abc.Sequence) or labels is None
         assert isinstance(ext, str)
         assert isinstance(show, bool)
+        assert isinstance(use_offset, bool) or use_offset is None
+        assert isinstance(x_label_rotation, (float, int))
         assert hasattr(self, 'raw'), 'Provided data source does not contain required raw data (DAX<0.4)'
 
         # Get the state probabilities associated with the provided key
@@ -1611,6 +1633,7 @@ class HistogramAnalyzer:
             # Sort data based on the given x values
             x_values = np.asarray(x_values)
             ind = x_values.argsort()
+            ind = ind[(ind < len(state_probabilities))]  # Remove index if data does not exist
             x_values = x_values[ind]
             state_probabilities = state_probabilities[ind]
 
@@ -1638,7 +1661,8 @@ class HistogramAnalyzer:
         # Plot formatting
         ax.set_xlabel(x_label)
         ax.set_ylabel(y_label)
-        ax.ticklabel_format(axis='x', scilimits=(0, 1))
+        ax.ticklabel_format(axis='x', scilimits=(0, 1), useOffset=use_offset)
+        ax.tick_params(axis='x', labelrotation=x_label_rotation)
         ax.legend(loc=legend_loc)
 
         # Save, show, and close figure

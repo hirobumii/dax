@@ -992,6 +992,14 @@ class HistogramAnalyzerTestCase(unittest.TestCase):
             a.plot_all_mean_counts()
             a.plot_all_state_probabilities()
 
+            a.plot_all_probabilities(use_offset=True, x_label_rotation=30)
+            a.plot_all_mean_counts(use_offset=True, x_label_rotation=30)
+            a.plot_all_state_probabilities(use_offset=True, x_label_rotation=30)
+
+            a.plot_all_probabilities(use_offset=False, x_label_rotation=45.0)
+            a.plot_all_mean_counts(use_offset=False, x_label_rotation=45.0)
+            a.plot_all_state_probabilities(use_offset=False, x_label_rotation=45.0)
+
     @unittest.skipUnless(CI_ENABLED, 'Not in a CI environment, skipping slow plotting test')
     def test_plot_hdf5(self):
         # Add data to the archive

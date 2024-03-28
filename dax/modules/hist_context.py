@@ -1278,6 +1278,7 @@ class HistogramAnalyzer:
                        fig_size: typing.Optional[typing.Tuple[float, float]] = None,
                        ext: str = 'pdf',
                        show: bool = False,
+                       title: typing.Optional[str] = "",
                        **kwargs: typing.Any) -> None:
         """Plot the histograms for a given key.
 
@@ -1290,6 +1291,7 @@ class HistogramAnalyzer:
         :param fig_size: The figure size
         :param ext: Output file extension
         :param show: Show the figure in a popup window (execution blocks until the window is closed)
+        :param title: Title of the plot
         :param kwargs: Keyword arguments for the plot function
         """
         assert isinstance(key, str)
@@ -1299,6 +1301,7 @@ class HistogramAnalyzer:
         assert isinstance(width, float)
         assert isinstance(ext, str)
         assert isinstance(show, bool)
+        assert isinstance(title, str)
 
         # Lazy import
         import matplotlib.pyplot as plt
@@ -1338,6 +1341,7 @@ class HistogramAnalyzer:
             ax.set_ylabel(y_label)
             ax.xaxis.set_major_locator(matplotlib.ticker.MaxNLocator(integer=True))  # Only integer ticks
             ax.legend(loc=legend_loc)
+            ax.set_title(title)
 
             # Save and show figure
             file_name = self._file_name_generator(self.HISTOGRAM_PLOT_FILE_FORMAT.format(key=key, index=index), ext)
@@ -1367,6 +1371,7 @@ class HistogramAnalyzer:
                          show: bool = False,
                          use_offset: typing.Optional[bool] = None,
                          x_label_rotation: typing.Union[float, int] = 0.0,
+                         title: typing.Optional[str] = "",
                          **kwargs: typing.Any) -> None:
         """Plot the individual state probability graph for a given key.
 
@@ -1387,6 +1392,7 @@ class HistogramAnalyzer:
         :param show: Show the figure in a popup window (execution blocks until the window is closed)
         :param use_offset: Use offset for the X-axis
         :param x_label_rotation: Rotation of the X-axis labels in degrees
+        :param title: Title of the plot
         :param kwargs: Keyword arguments for the plot function
         """
         assert isinstance(key, str)
@@ -1398,6 +1404,7 @@ class HistogramAnalyzer:
         assert isinstance(show, bool)
         assert isinstance(use_offset, bool) or use_offset is None
         assert isinstance(x_label_rotation, (float, int))
+        assert isinstance(title, str)
         assert hasattr(self, 'probabilities'), \
             'Probability data not available, probably because no state detection threshold was provided'
 
@@ -1443,6 +1450,7 @@ class HistogramAnalyzer:
         ax.ticklabel_format(axis='x', scilimits=(0, 1), useOffset=use_offset)
         ax.tick_params(axis='x', labelrotation=x_label_rotation)
         ax.legend(loc=legend_loc)
+        ax.set_title(title)
 
         # Save, show, and close figure
         file_name = self._file_name_generator(self.PROBABILITY_PLOT_FILE_FORMAT.format(key=key), ext)
@@ -1476,6 +1484,7 @@ class HistogramAnalyzer:
                         show: bool = False,
                         use_offset: typing.Optional[bool] = None,
                         x_label_rotation: typing.Union[float, int] = 0.0,
+                        title: typing.Optional[str] = "",
                         **kwargs: typing.Any) -> None:
         """Plot the mean count graph for a given key.
 
@@ -1493,6 +1502,7 @@ class HistogramAnalyzer:
         :param show: Show the figure in a popup window (execution blocks until the window is closed)
         :param use_offset: Use offset for the X-axis
         :param x_label_rotation: Rotation of the X-axis labels in degrees
+        :param title: Title of the plot
         :param kwargs: Keyword arguments for the plot function
         """
         assert isinstance(key, str)
@@ -1504,6 +1514,7 @@ class HistogramAnalyzer:
         assert isinstance(show, bool)
         assert isinstance(use_offset, bool) or use_offset is None
         assert isinstance(x_label_rotation, (float, int))
+        assert isinstance(title, str)
 
         # Get the data associated with the provided key
         mean_counts = [np.asarray(p) for p in self.mean_counts[key]]
@@ -1549,6 +1560,7 @@ class HistogramAnalyzer:
         ax.ticklabel_format(axis='x', scilimits=(0, 1), useOffset=use_offset)
         ax.tick_params(axis='x', labelrotation=x_label_rotation)
         ax.legend(loc=legend_loc)
+        ax.set_title(title)
 
         # Save, show, and close figure
         file_name = self._file_name_generator(self.MEAN_COUNT_PLOT_FILE_FORMAT.format(key=key), ext)
@@ -1580,6 +1592,7 @@ class HistogramAnalyzer:
                                show: bool = False,
                                use_offset: typing.Optional[bool] = None,
                                x_label_rotation: typing.Union[float, int] = 0.0,
+                               title: typing.Optional[str] = "",
                                **kwargs: typing.Any) -> None:
         """Plot the full state probability graph for a given key.
 
@@ -1600,6 +1613,7 @@ class HistogramAnalyzer:
         :param show: Show the figure in a popup window (execution blocks until the window is closed)
         :param use_offset: Use offset for the X-axis
         :param x_label_rotation: Rotation of the X-axis labels in degrees
+        :param title: Title of the plot
         :param kwargs: Keyword arguments for the plot function
         """
         assert isinstance(key, str)
@@ -1611,6 +1625,7 @@ class HistogramAnalyzer:
         assert isinstance(show, bool)
         assert isinstance(use_offset, bool) or use_offset is None
         assert isinstance(x_label_rotation, (float, int))
+        assert isinstance(title, str)
         assert hasattr(self, 'raw'), 'Provided data source does not contain required raw data (DAX<0.4)'
 
         # Get the state probabilities associated with the provided key
@@ -1664,6 +1679,7 @@ class HistogramAnalyzer:
         ax.ticklabel_format(axis='x', scilimits=(0, 1), useOffset=use_offset)
         ax.tick_params(axis='x', labelrotation=x_label_rotation)
         ax.legend(loc=legend_loc)
+        ax.set_title(title)
 
         # Save, show, and close figure
         file_name = self._file_name_generator(self.STATE_PROBABILITY_PLOT_FILE_FORMAT.format(key=key), ext)

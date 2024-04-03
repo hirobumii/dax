@@ -445,9 +445,9 @@ class DaxScan(dax.base.control_flow.DaxControlFlow, abc.ABC):
         Given a key and a map function, map all values of a scan.
         For example, this function can be used to convert the values of a scan to machine units.
 
-        This function can only be used before :func:`initialize_scan_elements` and after :func:`build_scan`
-        was called. In practice, this means that this function will normally be used in the :func:`prepare`
-        phase of the experiment.
+        This function can only be used before :func:`init_scan_elements` and after :func:`build_scan`
+        was called. In practice, this means that this function will normally be used in the
+        :func:`prepare` or start of the :func:`run` phase of the experiment.
 
         :param key: The scan key of interest
         :param map_fn: The function that maps the values of the given scan

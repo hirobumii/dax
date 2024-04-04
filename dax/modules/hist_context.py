@@ -79,6 +79,7 @@ class HistogramContext(DaxModule, DataContextInterface):
     _units_fmt: UnitsFormatter
     _in_context: np.int32
     _buffer: typing.List[typing.Sequence[RAW_T]]
+    _cancel: bool
     _first_close: bool
     _plot_state_probability: bool
     _plot_state_parity: bool
@@ -140,6 +141,8 @@ class HistogramContext(DaxModule, DataContextInterface):
         self._in_context = np.int32(0)
         # The count buffer (buffer appending is a bit faster than dict operations)
         self._buffer = []
+        # The cancel flag
+        self._cancel = False
         # Flag for the first call to close()
         self._first_close = True
         # Flag to plot state probability at runtime
@@ -252,6 +255,47 @@ class HistogramContext(DaxModule, DataContextInterface):
         self._buffer.extend(data)
 
     @rpc(flags={'async'})
+    def clear(self):  # type: () -> None
+        """Clear buffered PMT data that is not committed yet with a :func:`close` or :func:`__exit__` call (async RPC).
+
+        Data that was buffered using :func:`append` and :func:`extend` is first buffered before it is committed using
+        :func:`close` or :func:`__exit__`. If it is decided that the buffered data is faulty before the data is
+        committed, the buffered data can be cleared using this function. After clearing, it is up to the user to decide
+        how to proceed. The histogram can be left empty, which will result in NaN data points down the line during some
+        types of analysis. Those points can be filtered out during post-selection of data. The histogram can also be
+        re-populated with data before it is committed. In any case, buffered data will be lost for good when this method
+        is used.
+
+        :raises HistogramContextError: Raised if called outside the histogram context
+        """
+        if not self._in_context:
+            # Called out of context
+            raise HistogramContextError('The histogram clear function can only be called inside the histogram context')
+
+        # Clear the buffer
+        self._buffer.clear()
+
+    @rpc(flags={'async'})
+    def cancel(self):  # type: () -> None
+        """Ignore the next :func:`close` or :func:`__exit__` call and do not commit any data (async RPC).
+
+        This method first calls :func:`clear` and then sets a flag that causes the next call to :func:`close` or
+        :func:`__exit__` call to be ignored. This means that no data is committed, not even empty data, and the context
+        can be reopened to collect data again. The main difference with :func:`clear` is that an immediate close of the
+        context after the call will result in an empty histogram (i.e. empty data is committed) while when this method
+        is used, no data is committed.
+
+        :raises HistogramContextError: Raised if called outside the histogram context
+        """
+        if not self._in_context:
+            # Called out of context
+            raise HistogramContextError('The histogram cancel function can only be called inside the histogram context')
+
+        # Clear and set cancel flag
+        self.clear()
+        self._cancel = True
+
+    @rpc(flags={'async'})
     def config_dataset(self, key=None, *args, **kwargs):  # type: (typing.Optional[str], typing.Any, typing.Any) -> None
         """Optional configuration of the histogram context output dataset (async RPC).
 
@@ -304,6 +348,8 @@ class HistogramContext(DaxModule, DataContextInterface):
 
         # Create a new buffer (clearing it might result in data loss due to how the dataset manager works)
         self._buffer = []
+        # Clear the cancel flag
+        self._cancel = False
         # Increment in context counter
         self._in_context += 1
 
@@ -321,76 +367,79 @@ class HistogramContext(DaxModule, DataContextInterface):
             # Called exit out of context
             raise HistogramContextError('The exit function can only be called from inside the histogram context')
 
-        if self._first_close:
-            # Prepare the probability and mean count plot datasets by clearing them
-            self.clear_probability_plot()
-            self.clear_mean_count_plot()
-            if self._plot_state_probability:
-                self.clear_state_probability_plot()
-            if self._plot_state_parity:
-                self.clear_state_parity_plot()
-            # Clear flag
-            self._first_close = False
+        if not self._cancel:
 
-        # Create a sub-dataset keys for archiving this result (HDF5 only supports static array dimensions)
-        archive_dataset_key: str = self.DATASET_KEY_FORMAT.format(
-            dataset_key=self._dataset_key, index=self._open_datasets[self._dataset_key])
+            if self._first_close:
+                # Prepare the probability and mean count plot datasets by clearing them
+                self.clear_probability_plot()
+                self.clear_mean_count_plot()
+                if self._plot_state_probability:
+                    self.clear_state_probability_plot()
+                if self._plot_state_parity:
+                    self.clear_state_parity_plot()
+                # Clear flag
+                self._first_close = False
 
-        if len(self._buffer):
-            # Check consistency of data in the buffer
-            if any(len(b) != len(self._buffer[0]) for b in self._buffer):
-                raise RuntimeError('Data in the buffer is ragged')
-            if len(self._buffer[0]) == 0:
-                raise RuntimeError('Data elements in the buffer are empty')
+            # Create a sub-dataset keys for archiving this result (HDF5 only supports static array dimensions)
+            archive_dataset_key: str = self.DATASET_KEY_FORMAT.format(
+                dataset_key=self._dataset_key, index=self._open_datasets[self._dataset_key])
 
-            # Store raw data in the cache
-            self._raw_cache.setdefault(self._dataset_key, []).append(self._buffer)
-            # Archive raw data
-            self.set_dataset(archive_dataset_key, self._buffer, archive=True)
+            if len(self._buffer):
+                # Check consistency of data in the buffer
+                if any(len(b) != len(self._buffer[0]) for b in self._buffer):
+                    raise RuntimeError('Data in the buffer is ragged')
+                if len(self._buffer[0]) == 0:
+                    raise RuntimeError('Data elements in the buffer are empty')
 
-            # Transform buffer data to pack counts per ion and convert into histograms
-            histograms: typing.Sequence[typing.Counter[RAW_T]] = HistogramAnalyzer.raw_to_histograms(self._buffer)
-            # Store histograms in the cache
-            self._histogram_cache.setdefault(self._dataset_key, []).append(histograms)
+                # Store raw data in the cache
+                self._raw_cache.setdefault(self._dataset_key, []).append(self._buffer)
+                # Archive raw data
+                self.set_dataset(archive_dataset_key, self._buffer, archive=True)
 
-            # Flatten dict-like histograms to uniformly-sized list-style histograms
-            max_count: int = max(max(h) for h in histograms)
-            flat_histograms = [HistogramAnalyzer.counter_to_ndarray(h, max_count=max_count) for h in histograms]
-            # Write result to histogram plotting dataset
-            self.set_dataset(self._histogram_plot_key, flat_histograms, broadcast=True, archive=False)
+                # Transform buffer data to pack counts per ion and convert into histograms
+                histograms: typing.Sequence[typing.Counter[RAW_T]] = HistogramAnalyzer.raw_to_histograms(self._buffer)
+                # Store histograms in the cache
+                self._histogram_cache.setdefault(self._dataset_key, []).append(histograms)
 
-            # Calculate individual state probabilities
-            probabilities: typing.List[float] = [self._histogram_to_probability(h) for h in histograms]
-            # Append result to probability plotting dataset
-            self.append_to_dataset(self._probability_plot_key, probabilities)
+                # Flatten dict-like histograms to uniformly-sized list-style histograms
+                max_count: int = max((max(h, default=0) for h in histograms), default=0)
+                flat_histograms = [HistogramAnalyzer.counter_to_ndarray(h, max_count=max_count) for h in histograms]
+                # Write result to histogram plotting dataset
+                self.set_dataset(self._histogram_plot_key, flat_histograms, broadcast=True, archive=False)
 
-            # Calculate count mean and standard deviation per histogram
-            mean_stdev_counts = (HistogramAnalyzer.histogram_to_mean_stdev_count(h) for h in histograms)
-            mean_counts, stdev_counts = list(zip(*mean_stdev_counts))  # Transpose data and unpack
-            # Append results to count mean and standard deviation plotting datasets
-            self.append_to_dataset(self._mean_count_plot_key, mean_counts)
-            self.append_to_dataset(self._stdev_count_plot_key, stdev_counts)
+                # Calculate individual state probabilities
+                probabilities: typing.List[float] = [self._histogram_to_probability(h) for h in histograms]
+                # Append result to probability plotting dataset
+                self.append_to_dataset(self._probability_plot_key, probabilities)
 
-            if self._plot_state_probability:
-                # Calculate state probability only if the feature is enabled
-                state_probability = HistogramAnalyzer.raw_to_flat_state_probability(
-                    self._buffer, self._state_detection_threshold)
-                self.append_to_dataset(self._state_probability_plot_key, state_probability)
+                # Calculate count mean and standard deviation per histogram
+                mean_stdev_counts = (HistogramAnalyzer.histogram_to_mean_stdev_count(h) for h in histograms)
+                mean_counts, stdev_counts = list(zip(*mean_stdev_counts))  # Transpose data and unpack
+                # Append results to count mean and standard deviation plotting datasets
+                self.append_to_dataset(self._mean_count_plot_key, mean_counts)
+                self.append_to_dataset(self._stdev_count_plot_key, stdev_counts)
 
-            if self._plot_state_parity:
-                # Calculate state parity only if the feature is enabled
-                state_parity = HistogramAnalyzer.raw_to_state_parity(self._buffer, self._state_detection_threshold)
-                self.append_to_dataset(self._state_parity_plot_key, state_parity)
+                if self._plot_state_probability:
+                    # Calculate state probability only if the feature is enabled
+                    state_probability = HistogramAnalyzer.raw_to_flat_state_probability(
+                        self._buffer, self._state_detection_threshold)
+                    self.append_to_dataset(self._state_probability_plot_key, state_probability)
 
-        else:
-            # Add empty element to the caches (keeps indexing consistent)
-            self._raw_cache.setdefault(self._dataset_key, []).append([])
-            self._histogram_cache.setdefault(self._dataset_key, []).append([])
-            # Write empty element to sub-dataset for archiving (keeps indexing consistent)
-            self.set_dataset(archive_dataset_key, [], archive=True)
+                if self._plot_state_parity:
+                    # Calculate state parity only if the feature is enabled
+                    state_parity = HistogramAnalyzer.raw_to_state_parity(self._buffer, self._state_detection_threshold)
+                    self.append_to_dataset(self._state_parity_plot_key, state_parity)
 
-        # Update counter for this dataset key
-        self._open_datasets[self._dataset_key] += 1
+            else:
+                # Add empty element to the caches (keeps indexing consistent)
+                self._raw_cache.setdefault(self._dataset_key, []).append([])
+                self._histogram_cache.setdefault(self._dataset_key, []).append([])
+                # Write empty element to sub-dataset for archiving (keeps indexing consistent)
+                self.set_dataset(archive_dataset_key, [], archive=True)
+
+            # Update counter for this dataset key
+            self._open_datasets[self._dataset_key] += 1
+
         # Update context counter
         self._in_context -= 1
 
@@ -967,12 +1016,16 @@ class HistogramAnalyzer:
         :param state_detection_threshold: The state detection threshold to use (optional)
         :return: The state probability as a float
         """
-        # Obtain number of one measurements
-        one = cls.histogram_to_one_count(counter, state_detection_threshold=state_detection_threshold)
-        # Total number of measurements
-        total = sum(counter.values())
-        # Return probability
-        return one / total
+        if counter:
+            # Obtain number of one measurements
+            one = cls.histogram_to_one_count(counter, state_detection_threshold=state_detection_threshold)
+            # Total number of measurements
+            total = sum(counter.values())
+            # Return probability
+            return one / total
+        else:
+            # No probability can be calculated for an empty counter
+            return math.nan
 
     @classmethod
     def histograms_to_probabilities(cls, histograms: typing.Sequence[typing.Sequence[typing.Counter[RAW_T]]],
@@ -1001,9 +1054,14 @@ class HistogramAnalyzer:
         :param counter: The ``Counter`` object representing the histogram
         :return: A tuple with the mean count as a float and the total number of samples as an int
         """
-        num_samples = sum(counter.values())
-        mean = sum(c * v for c, v in counter.items()) / num_samples
-        return mean, num_samples
+        if counter:
+            # Calculate mean count and number of samples
+            num_samples = sum(counter.values())
+            mean = sum(c * v for c, v in counter.items()) / num_samples
+            return mean, num_samples
+        else:
+            # No mean count can be calculated for an empty counter
+            return math.nan, 0
 
     @classmethod
     def histogram_to_mean_count(cls, counter: typing.Counter[RAW_T]) -> float:
@@ -1039,9 +1097,14 @@ class HistogramAnalyzer:
         :param counter: The ``Counter`` object representing the histogram
         :return: The mean and standard deviation of the histogram as a tuple of floats
         """
-        mean, num_samples = cls._histogram_to_mean_count(counter)
-        squared_mean = sum(c ** 2 * v for c, v in counter.items()) / num_samples
-        return mean, math.sqrt(squared_mean - mean ** 2)
+        if counter:
+            # Calculate the mean count and the stdev
+            mean, num_samples = cls._histogram_to_mean_count(counter)
+            squared_mean = sum(c ** 2 * v for c, v in counter.items()) / num_samples
+            return mean, math.sqrt(squared_mean - mean ** 2)
+        else:
+            # No mean count can be calculated for an empty counter
+            return math.nan, math.nan
 
     @classmethod
     def histogram_to_stdev_count(cls, counter: typing.Counter[RAW_T]) -> float:
@@ -1081,11 +1144,14 @@ class HistogramAnalyzer:
         """
         assert isinstance(max_count, int) or max_count is None, 'Max must be of type int or None'
 
-        if max_count is None:
-            # Choose length such that the highest count in the histogram fits
-            max_count = max(histogram)
-
-        return np.asarray([histogram[i] for i in range(max_count + 1)])
+        if histogram:
+            # Choose length such that the highest count in the histogram fits, or take the given value
+            length = (max(histogram, default=0) if max_count is None else max_count) + 1
+            return np.asarray([histogram[i] for i in range(length)])
+        else:
+            # Return zeroes based on max count, an empty array otherwise
+            length = 0 if max_count is None else max_count + 1
+            return np.zeros(length, dtype=np.int_)
 
     @classmethod
     def ndarray_to_counter(cls, histogram: typing.Sequence[int]) -> typing.Counter[RAW_T]:
@@ -1113,15 +1179,15 @@ class HistogramAnalyzer:
     def _vector_to_int(cls, vector: typing.Sequence[RAW_T], state_detection_threshold: int) -> int:
         """Convert a vector of raw counts to an integer state."""
 
-        if state_detection_threshold < 0:
-            if not all(isinstance(c, (bool, np.bool_)) for c in vector):
-                raise TypeError('All measurements must be binary when no state detection threshold is given')
+        if state_detection_threshold < 0 and not all(isinstance(c, (bool, np.bool_)) for c in vector):
+            raise TypeError('All measurements must be binary when no state detection threshold is given')
+        elif not len(vector):  # Use len() to also work on np.ndarray
+            raise ValueError('Cannot convert an empty vector of raw counts to an integer state')
         else:
             # Make vector binary
             vector = [count is True or count > state_detection_threshold for count in vector]
-
-        # Return bool vector as an int
-        return sum(bit << i for i, bit in enumerate(vector))
+            # Return bool vector as an int
+            return sum(bit << i for i, bit in enumerate(vector))
 
     @classmethod
     def raw_to_states(cls, raw: typing.Sequence[typing.Sequence[typing.Sequence[RAW_T]]],
@@ -1135,18 +1201,23 @@ class HistogramAnalyzer:
         assert isinstance(state_detection_threshold, int), 'State detection threshold must be of type int'
 
         # Return the converted result
-        return [[cls._vector_to_int(point, state_detection_threshold) for point in histogram] for histogram in raw]
+        return [[cls._vector_to_int(point, state_detection_threshold)
+                 for point in histogram if len(point)]  # Use len() to also work on np.ndarray
+                for histogram in raw]
 
     @classmethod
     def _states_to_probabilities(cls, states: typing.Sequence[int]) -> typing.Dict[int, float]:
         """Convert a sequence of integer states to a dictionary with state probabilities."""
 
-        # Reduce using a counter
-        counter = collections.Counter(states)
-        # The total number of measured states
-        total = len(states)
-        # Convert counts to state probabilities
-        return {k: v / total for k, v in counter.items()}
+        if states:
+            # Reduce using a counter
+            counter = collections.Counter(states)
+            # The total number of measured states
+            total = len(states)
+            # Convert counts to state probabilities
+            return {k: v / total for k, v in counter.items()}
+        else:
+            return {}
 
     @classmethod
     def raw_to_state_probabilities(cls, raw: typing.Sequence[typing.Sequence[typing.Sequence[RAW_T]]],
@@ -1171,17 +1242,14 @@ class HistogramAnalyzer:
         :return: A list containing full state probability data (integer state)
         """
 
-        try:
-            # Obtain the number of bits and states (assumes there is at least one measurement)
-            num_bits = len(raw[0])
-        except IndexError:
-            raise ValueError('Provided raw data is empty') from None
-
         # Get the state probabilities as dicts
-        state_probability = cls._states_to_probabilities(
-            [cls._vector_to_int(point, state_detection_threshold) for point in raw]
-        )
+        state_probability = cls._states_to_probabilities([
+            cls._vector_to_int(point, state_detection_threshold)
+            for point in raw if len(point)   # Use len() to also work on np.ndarray
+        ])
 
+        # Obtain the number of bits and states
+        num_bits = max((len(r) for r in raw), default=0)
         # Calculate the number of states
         num_states = 2 ** num_bits
         # Flatten data and return result
@@ -1197,15 +1265,11 @@ class HistogramAnalyzer:
         :return: A 2-dimensional list containing full state probability data (iteration, integer state)
         """
 
-        try:
-            # Obtain the number of bits and states (assumes there is at least one measurement)
-            num_bits = len(raw[0][0])
-        except IndexError:
-            raise ValueError('Provided raw data is empty') from None
-
         # Get the state probabilities as dicts
         state_probabilities = cls.raw_to_state_probabilities(raw, state_detection_threshold=state_detection_threshold)
 
+        # Obtain the number of bits and states
+        num_bits = max((len(h) for r in raw for h in r), default=0)
         # Calculate the number of states
         num_states = 2 ** num_bits
         # Flatten data and return result
@@ -1231,17 +1295,14 @@ class HistogramAnalyzer:
         :return: The full state parity
         """
 
-        try:
-            # Obtain the number of bits and states (assumes there is at least one measurement)
-            num_bits = len(raw[0])
-        except IndexError:
-            raise ValueError('Provided raw data is empty') from None
-
         # Get the state probabilities as dicts
-        state_probability = cls._states_to_probabilities(
-            [cls._vector_to_int(point, state_detection_threshold) for point in raw]
-        )
+        state_probability = cls._states_to_probabilities([
+            cls._vector_to_int(point, state_detection_threshold)
+            for point in raw if len(point)  # Use len() to also work on np.ndarray
+        ])
 
+        # Obtain the number of bits and states
+        num_bits = max((len(r) for r in raw), default=0)
         # Return parity
         return sum(cls._state_to_parity_sign(num_bits, k) * v for k, v in state_probability.items())
 
@@ -1255,15 +1316,11 @@ class HistogramAnalyzer:
         :return: A list containing full state parity data
         """
 
-        try:
-            # Obtain the number of bits and states (assumes there is at least one measurement)
-            num_bits = len(raw[0][0])
-        except IndexError:
-            raise ValueError('Provided raw data is empty') from None
-
         # Get the state probabilities as dicts
         state_probabilities = cls.raw_to_state_probabilities(raw, state_detection_threshold=state_detection_threshold)
 
+        # Obtain the number of bits and states
+        num_bits = max((len(h) for r in raw for h in r), default=0)
         # Return parities
         return [sum(cls._state_to_parity_sign(num_bits, k) * v for k, v in p.items()) for p in state_probabilities]
 
@@ -1317,7 +1374,7 @@ class HistogramAnalyzer:
 
         for index, h in enumerate(zip(*histograms)):
             # Obtain X and Y values (for all channels)
-            x_values = np.arange(max(max(c) for c in h) + 1)
+            x_values = np.arange(max((max(c, default=0) for c in h), default=0) + 1)
             y_values = [[c[x] for x in x_values] for c in h]
 
             # Current labels

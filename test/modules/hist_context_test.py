@@ -18,6 +18,14 @@ from test.environment import CI_ENABLED
 import test.helpers
 
 
+class _NaN:
+    def __eq__(self, __value: object) -> bool:
+        return np.isnan(__value)
+
+
+_nan = _NaN()
+
+
 class _MockDetectionModule(DaxModule, DetectionInterface):
 
     def build(self, state_detection_threshold: int):  # type: ignore[override]
@@ -206,6 +214,50 @@ class HistogramContextTestCase(unittest.TestCase):
         with self.h:
             # Check buffer
             self.assertListEqual([], self.h._buffer, 'Buffer was not cleared when entering new context')
+
+    def test_clear(self):
+        data = [[1, 9]]
+
+        with self.h:
+            # Add data, clear, and expect an empty buffer
+            self.h.extend(data)
+            self.h.clear()
+            self.assertListEqual([], self.h._buffer)
+
+        # Test that empty data was still committed on close
+        raw = self.h.get_raw()
+        self.assertEqual(raw, [[]])
+
+        with self.h:
+            # Add data without clear
+            self.h.extend(data)
+            self.assertListEqual(data, self.h._buffer)
+
+        # Test that new data was committed on close
+        raw = self.h.get_raw()
+        self.assertEqual(raw, [[], data])
+
+    def test_cancel(self):
+        data = [[1, 9]]
+
+        with self.h:
+            # Add data, cancel, and expect an empty buffer
+            self.h.extend(data)
+            self.h.cancel()
+            self.assertListEqual([], self.h._buffer)
+
+        # Test that no data was committed
+        with self.assertRaises(KeyError):
+            self.h.get_raw()
+
+        with self.h:
+            # Add data without cancel
+            self.h.extend(data)
+            self.assertListEqual(data, self.h._buffer)
+
+        # Test that new data was committed on close
+        raw = self.h.get_raw()
+        self.assertEqual(raw, [data])
 
     def test_empty_data(self):
         data = [[], [], []]
@@ -550,37 +602,46 @@ class HistogramAnalyzerTestCase(unittest.TestCase):
             HistogramAnalyzer(self.h)
 
     def test_counter_to_ndarray(self):
-        c = collections.Counter([1, 2, 3, 3, 4, 4, 4, 9])
-        a = np.asarray([0, 1, 1, 2, 3, 0, 0, 0, 0, 1])
-        n = HistogramAnalyzer.counter_to_ndarray(c)
-        self.assertListEqual(list(n), list(a), 'Counter did not convert correctly to ndarray')
-        n = HistogramAnalyzer.counter_to_ndarray(c, max_count=max(c))
-        self.assertListEqual(list(n), list(a), 'Counter did not convert correctly to ndarray with a given max')
+        for c, a in [
+            (collections.Counter([1, 2, 3, 3, 4, 4, 4, 9]), [0, 1, 1, 2, 3, 0, 0, 0, 0, 1]),
+            (collections.Counter(), []),
+        ]:
+            n = HistogramAnalyzer.counter_to_ndarray(c)
+            self.assertIsInstance(n, np.ndarray)
+            self.assertListEqual(list(n), a, 'Counter did not convert correctly to ndarray')
+            n = HistogramAnalyzer.counter_to_ndarray(c)
+            self.assertListEqual(list(n), a, 'Counter did not convert correctly to ndarray with a given max')
 
     def test_counter_to_ndarray_max_count(self):
-        c = collections.Counter([1, 2, 3, 3, 4, 4, 4, 9])
-        a = np.asarray([0, 1, 1, 2, 3, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0])
-        for i in range(len(a)):
-            n = HistogramAnalyzer.counter_to_ndarray(c, max_count=i)
-            self.assertListEqual(list(n), list(a[:i + 1]),
-                                 'Counter did not convert correctly to ndarray with a given max count')
+        for c, a in [
+            (collections.Counter([1, 2, 3, 3, 4, 4, 4, 9]), [0, 1, 1, 2, 3, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0]),
+            (collections.Counter([]), [0, 0, 0, 0, 0, 0, 0]),
+        ]:
+            for i in range(len(a)):
+                n = HistogramAnalyzer.counter_to_ndarray(c, max_count=i)
+                self.assertListEqual(list(n), list(a[:i + 1]),
+                                     'Counter did not convert correctly to ndarray with a given max count')
 
     def test_ndarray_to_counter(self):
-        c = collections.Counter([1, 2, 3, 3, 4, 4, 4, 9])
-        a = np.asarray([0, 1, 1, 2, 3, 0, 0, 0, 0, 1])
-        n = HistogramAnalyzer.ndarray_to_counter(a)
-        self.assertEqual(n, c, 'ndarray did not convert correctly to Counter')
+        for c, a in [
+            (collections.Counter([1, 2, 3, 3, 4, 4, 4, 9]), np.asarray([0, 1, 1, 2, 3, 0, 0, 0, 0, 1])),
+            (collections.Counter(), np.asarray([], dtype=np.int_)),
+        ]:
+            n = HistogramAnalyzer.ndarray_to_counter(a)
+            self.assertEqual(n, c, 'ndarray did not convert correctly to Counter')
 
     def test_raw_to_histograms(self):
         raw = [
             [[1, 2, 0], [5, 5, 5], [6, 7, 0], ],
             [[6, 7, 0], [1, 2, 0], [5, 5, 5], ],
             [[True, True, False], [False, False, False], [True, True, True], ],
+            [],
         ]
         ref = [
             [collections.Counter([1, 5, 6]), collections.Counter([2, 5, 7]), collections.Counter([0, 5, 0])],
             [collections.Counter([6, 1, 5]), collections.Counter([7, 2, 5]), collections.Counter([0, 0, 5])],
             [collections.Counter({True: 2, False: 1})] * 2 + [collections.Counter({True: 1, False: 2})],
+            [],
         ]
 
         for rw, rf in zip(raw, ref):
@@ -589,6 +650,7 @@ class HistogramAnalyzerTestCase(unittest.TestCase):
 
     def test_histogram_to_one_count(self):
         data = [
+            (collections.Counter(), 0),
             (collections.Counter([3]), 0),
             (collections.Counter([5]), 1),
             (collections.Counter([1]), 0),
@@ -628,7 +690,8 @@ class HistogramAnalyzerTestCase(unittest.TestCase):
                 self.assertEqual(HistogramAnalyzer.histogram_to_one_count(data), ref)
 
     def test_histogram_to_probability(self):
-        data = [(collections.Counter([3]), 0.0),
+        data = [(collections.Counter(), _nan),
+                (collections.Counter([3]), 0.0),
                 (collections.Counter([5]), 1.0),
                 (collections.Counter([1]), 0.0),
                 (collections.Counter([4]), 1.0),
@@ -641,11 +704,12 @@ class HistogramAnalyzerTestCase(unittest.TestCase):
                                  'Single histogram did not converted correctly to a probability')
 
     def test_histograms_to_probabilities(self):
-        data = [[collections.Counter([3]), collections.Counter([5]), collections.Counter([1])],
+        data = [[collections.Counter(), collections.Counter(), collections.Counter()],
+                [collections.Counter([3]), collections.Counter([5]), collections.Counter([1])],
                 [collections.Counter([1]), collections.Counter([2]), collections.Counter([4])],
                 [collections.Counter([1, 4]), collections.Counter([1, 2]), collections.Counter([5, 8])], ]
         threshold = 3
-        reference = [[0.0, 1.0, 0.0], [0.0, 0.0, 1.0], [0.5, 0.0, 1.0]]
+        reference = [[_nan] * 3, [0.0, 1.0, 0.0], [0.0, 0.0, 1.0], [0.5, 0.0, 1.0]]
 
         result = HistogramAnalyzer.histograms_to_probabilities(data, threshold)
 
@@ -653,8 +717,12 @@ class HistogramAnalyzerTestCase(unittest.TestCase):
             self.assertListEqual(ref, list(res), 'Histograms did not converted correctly to probabilities')
 
     def test_histogram_to_mean_count(self):
-        data = [(collections.Counter(d), np.mean(d))
-                for d in [[3], [5, 6, 7], [1, 2, 1, 2, 1, 2, 1, 2]]]
+        data = [
+            (collections.Counter(), _nan),
+            (collections.Counter([3]), np.mean([3])),
+            (collections.Counter([5, 6, 7]), np.mean([5, 6, 7])),
+            (collections.Counter([1, 2, 1, 2, 1, 2, 1, 2]), np.mean([1, 2, 1, 2, 1, 2, 1, 2])),
+        ]
 
         for d, r in data:
             with self.subTest(histogram=d):
@@ -662,8 +730,13 @@ class HistogramAnalyzerTestCase(unittest.TestCase):
                                        msg='Single histogram did not converted correctly to mean count')
 
     def test_histogram_to_mean_stdev_count(self):
-        data = [(collections.Counter(d), np.mean(d), np.std(d))
-                for d in [[3], [5, 6, 7], [1, 2, 1, 2, 1, 2, 1, 2]]]
+        data = [
+            (collections.Counter(), _nan, _nan),
+            (collections.Counter([3]), np.mean([3]), np.std([3])),
+            (collections.Counter([5, 6, 7]), np.mean([5, 6, 7]), np.std([5, 6, 7])),
+            (collections.Counter([1, 2, 1, 2, 1, 2, 1, 2]), np.mean([1, 2, 1, 2, 1, 2, 1, 2]),
+             np.std([1, 2, 1, 2, 1, 2, 1, 2])),
+        ]
 
         for c, m, s in data:
             with self.subTest(histogram=c):
@@ -672,8 +745,12 @@ class HistogramAnalyzerTestCase(unittest.TestCase):
                 self.assertAlmostEqual(stdev, s, msg='Single histogram did not converted correctly to mean/stdev count')
 
     def test_histogram_to_stdev_count(self):
-        data = [(collections.Counter(d), np.std(d))
-                for d in [[3], [5, 6, 7], [1, 2, 1, 2, 1, 2, 1, 2]]]
+        data = [
+            (collections.Counter(), _nan),
+            (collections.Counter([3]), np.std([3])),
+            (collections.Counter([5, 6, 7]), np.std([5, 6, 7])),
+            (collections.Counter([1, 2, 1, 2, 1, 2, 1, 2]), np.std([1, 2, 1, 2, 1, 2, 1, 2])),
+        ]
 
         for c, s in data:
             with self.subTest(histogram=c):
@@ -681,9 +758,12 @@ class HistogramAnalyzerTestCase(unittest.TestCase):
                                        msg='Single histogram did not converted correctly to stdev count')
 
     def test_histograms_to_mean_counts(self):
-        data = [[collections.Counter([3, 4, 5]), collections.Counter([5, 7, 9]), collections.Counter([1, 2, 1, 2])],
+        data = [[collections.Counter(), collections.Counter(), collections.Counter()],
+                [collections.Counter([3, 4, 5]), collections.Counter([5, 7, 9]), collections.Counter([1, 2, 1, 2])],
                 [collections.Counter([1, 1, 2, 2]), collections.Counter([2, 2]), collections.Counter([4])], ]
-        reference = [[4.0, 7.0, 1.5], [1.5, 2, 4]]
+        reference = [[_nan] * 3,
+                     [4.0, 7.0, 1.5],
+                     [1.5, 2, 4]]
 
         result = HistogramAnalyzer.histograms_to_mean_counts(data)
         for ref, res in zip(reference, result):
@@ -695,6 +775,8 @@ class HistogramAnalyzerTestCase(unittest.TestCase):
         threshold = 2
 
         raw = [
+            [[], [], [], []],
+            [[], [5, 5, 5], [6, 7, 0], [], ],
             [[1, 2, 0], [5, 5, 5], [6, 7, 0], ],
             [[6, 7, 0], [1, 2, 0], [5, 5, 5], ],
             [[True, True, False], [False, False, False], [True, True, True], ],
@@ -703,7 +785,7 @@ class HistogramAnalyzerTestCase(unittest.TestCase):
 
         # Calculate reference using the string conversion method
         ref = [[int(''.join('1' if p > threshold or p is True else '0' for p in reversed(points)), base=2)
-                for points in hist] for hist in raw]
+                for points in hist if points] for hist in raw]
 
         result = HistogramAnalyzer.raw_to_states(raw, threshold)
         self.assertListEqual(result, ref, 'States did not matched reference')
@@ -714,12 +796,16 @@ class HistogramAnalyzerTestCase(unittest.TestCase):
         threshold = 2
 
         raw = [
+            [[], [], [], []],
+            [[], [5, 5, 5], [5, 5, 5], [], ],
             [[1, 2, 0], [5, 5, 5], [5, 5, 5], [6, 7, 0], ],
             [[6, 7, 0], [1, 2, 0], [1, 2, 0], [5, 5, 5], ],
             [[True, True, False], [False, False, False], [False, False, False], [True, True, True], ],
         ]
         assert all(all(all(u < num_states for u in t) for t in s) for s in raw)
         ref = [
+            {},
+            {0b111: 1.0},
             {0b000: 0.25, 0b111: 0.5, 0b011: 0.25},
             {0b011: 0.25, 0b000: 0.5, 0b111: 0.25},
             {0b011: 0.25, 0b000: 0.5, 0b111: 0.25},
@@ -735,6 +821,8 @@ class HistogramAnalyzerTestCase(unittest.TestCase):
         threshold = 2
 
         raw = [
+            [[], [], [], []],
+            [[], [5, 5, 5], [5, 5, 5], [], ],
             [[1, 2, 0], [5, 5, 5], [5, 5, 5], [6, 7, 0], ],
             [[6, 7, 0], [1, 2, 0], [1, 2, 0], [5, 5, 5], ],
             [[True, True, False], [False, False, False], [False, False, False], [True, True, True], ],
@@ -742,6 +830,8 @@ class HistogramAnalyzerTestCase(unittest.TestCase):
         assert all(all(all(u < num_states for u in t) for t in s) for s in raw)
 
         ref_sparse = [
+            {},
+            {0b111: 1.0},
             {0b000: 0.25, 0b111: 0.5, 0b011: 0.25},
             {0b011: 0.25, 0b000: 0.5, 0b111: 0.25},
             {0b011: 0.25, 0b000: 0.5, 0b111: 0.25},
@@ -749,7 +839,7 @@ class HistogramAnalyzerTestCase(unittest.TestCase):
         assert all(all(v < num_states for v in r.values()) for r in ref_sparse)
 
         # Flatten sparse reference
-        ref = [[r.get(i, 0.0) for i in range(num_states)] for r in ref_sparse]
+        ref = [[r.get(i, 0.0) for i in range(num_states)] if r else [0.0] for r in ref_sparse]
 
         result = [HistogramAnalyzer.raw_to_flat_state_probability(r, threshold) for r in raw]
         for a, b in zip(result, ref):
@@ -761,6 +851,8 @@ class HistogramAnalyzerTestCase(unittest.TestCase):
         threshold = 2
 
         raw = [
+            [[], [], [], []],
+            [[], [5, 5, 5], [5, 5, 5], [], ],
             [[1, 2, 0], [5, 5, 5], [5, 5, 5], [6, 7, 0], ],
             [[6, 7, 0], [1, 2, 0], [1, 2, 0], [5, 5, 5], ],
             [[True, True, False], [False, False, False], [False, False, False], [True, True, True], ],
@@ -768,6 +860,8 @@ class HistogramAnalyzerTestCase(unittest.TestCase):
         assert all(all(all(u < num_states for u in t) for t in s) for s in raw)
 
         ref_sparse = [
+            {},
+            {0b111: 1.0},
             {0b000: 0.25, 0b111: 0.5, 0b011: 0.25},
             {0b011: 0.25, 0b000: 0.5, 0b111: 0.25},
             {0b011: 0.25, 0b000: 0.5, 0b111: 0.25},
@@ -787,6 +881,8 @@ class HistogramAnalyzerTestCase(unittest.TestCase):
         threshold = 2
 
         raw = [
+            [[], [], [], []],
+            [[], [5, 5, 5], [5, 5, 5], [], ],
             [[5, 6, 0], [5, 7, 0], [6, 6, 0], ],
             [[6, 7, 5], [3, 7, 6], [5, 4, 7], ],
             [[True, True, False], [True, True, False], [True, True, False], ],
@@ -795,7 +891,7 @@ class HistogramAnalyzerTestCase(unittest.TestCase):
         assert all(all(all(u < num_states for u in t) for t in s) for s in raw)
 
         # Reference
-        ref = [-1, 1, -1, 0]
+        ref = [0, 1, -1, 1, -1, 0]
 
         results = [HistogramAnalyzer.raw_to_state_parity(r, threshold) for r in raw]
         self.assertListEqual(results, ref, 'Parity did not matched reference')
@@ -806,6 +902,8 @@ class HistogramAnalyzerTestCase(unittest.TestCase):
         threshold = 2
 
         raw = [
+            [[], [], [], []],
+            [[], [5, 5, 5], [5, 5, 5], [], ],
             [[5, 6, 0], [5, 7, 0], [6, 6, 0], ],
             [[6, 7, 5], [3, 7, 6], [5, 4, 7], ],
             [[True, True, False], [True, True, False], [True, True, False], ],
@@ -814,7 +912,7 @@ class HistogramAnalyzerTestCase(unittest.TestCase):
         assert all(all(all(u < num_states for u in t) for t in s) for s in raw)
 
         # Reference
-        ref = [-1, 1, -1, 0]
+        ref = [0, 1, -1, 1, -1, 0]
 
         results = HistogramAnalyzer.raw_to_state_parities(raw, threshold)
         self.assertListEqual(results, ref, 'Parities did not matched reference')

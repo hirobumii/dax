@@ -581,7 +581,14 @@ class DaxScan(dax.base.control_flow.DaxControlFlow, abc.ABC):
     def get_scan_index(self) -> TInt32:
         """Get the current scan index.
 
-        This function should only be called from the :func:`run_point` function to guarantee consistent behavior.
+        When called from the :func:`host_setup` or :func:`device_setup` functions,
+        the return value is the index of the following :func:`run_point` call.
+        When called from the :func:`run_point` function, the return value is the current index.
+        When called from the :func:`host_cleanup` or :func:`device_cleanup` functions,
+        the return value is the index of the last :func:`run_point` call plus one.
+
+        When called after :func:`stop_scan` was called, the return value is undefined.
+
         See also :func:`set_scan_index` and :func:`stop_scan`.
         """
         return self._dax_scan_index
@@ -590,7 +597,15 @@ class DaxScan(dax.base.control_flow.DaxControlFlow, abc.ABC):
     def set_scan_index(self, index: TInt32) -> TNone:
         """Set the current scan index.
 
-        This function should only be called from the :func:`run_point` function to guarantee consistent behavior.
+        When called from the :func:`host_setup` or :func:`device_setup` functions,
+        the provided index will apply to the following :func:`run_point` call.
+        When called from the :func:`run_point` function,
+        the provided index plus one is applied to the following :func:`run_point` call.
+        When called from the :func:`host_cleanup` or :func:`device_cleanup` functions,
+        the provided index will apply to the following :func:`run_point` call.
+
+        This function should not be called after :func:`stop_scan` was called.
+
         See also :func:`get_scan_index` and :func:`stop_scan`.
 
         :param index: The new index, must be greater or equal to zero and less than the number of scan elements

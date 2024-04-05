@@ -12,7 +12,7 @@ import numpy as np
 
 from artiq.language.core import portable, host_only
 from artiq.language.environment import BooleanValue, NumberValue
-from artiq.language.types import TBool
+from artiq.language.types import TBool, TInt32, TNone
 from artiq.language.scan import ScanObject, Scannable
 
 import dax.base.control_flow
@@ -576,6 +576,28 @@ class DaxScan(dax.base.control_flow.DaxControlFlow, abc.ABC):
 
         # Call super
         super(DaxScan, self).run()
+
+    @portable
+    def get_scan_index(self) -> TInt32:
+        """Get the current scan index.
+
+        This function should only be called from the :func:`run_point` function to guarantee consistent behavior.
+        See also :func:`set_scan_index` and :func:`stop_scan`.
+        """
+        return self._dax_scan_index
+
+    @portable
+    def set_scan_index(self, index: TInt32) -> TNone:
+        """Set the current scan index.
+
+        This function should only be called from the :func:`run_point` function to guarantee consistent behavior.
+        See also :func:`get_scan_index` and :func:`stop_scan`.
+
+        :param index: The new index, must be greater or equal to zero and less than the number of scan elements
+        """
+        if index < 0 or index >= len(self._dax_scan_elements):
+            raise ValueError("scan index out of range")
+        self._dax_scan_index = np.int32(index)
 
     @portable
     def stop_scan(self):  # type: () -> None

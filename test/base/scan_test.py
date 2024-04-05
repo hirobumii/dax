@@ -124,8 +124,22 @@ class _MockScanTerminate(_MockScan1):
     TERMINATE = 5
 
     def run_point(self, point, index):  # type: (typing.Any, typing.Any) -> None
-        if self.counter['run_point'] == self.TERMINATE:
+        if self.get_scan_index() == self.TERMINATE:
             raise TerminationRequested
+        self.counter['run_point'] += 1
+
+
+class _MockScanGetSetIndex(_MockScan1):
+    SKIP_AT = 1
+    SKIP_TO = 3
+    STOP = 5
+
+    def run_point(self, point, index):  # type: (typing.Any, typing.Any) -> None
+        scan_index = self.get_scan_index()
+        if scan_index == self.SKIP_AT:
+            self.set_scan_index(self.SKIP_TO)
+        if scan_index == self.STOP:
+            self.stop_scan()
         self.counter['run_point'] += 1
 
 
@@ -133,7 +147,7 @@ class _MockScanStop(_MockScan1):
     STOP = 5
 
     def run_point(self, point, index):  # type: (typing.Any, typing.Any) -> None
-        if self.counter['run_point'] == self.STOP:
+        if self.get_scan_index() == self.STOP:
             self.stop_scan()
         self.counter['run_point'] += 1
 
@@ -790,6 +804,41 @@ class ScanTerminateTestCase(unittest.TestCase):
             '_dax_control_flow_cleanup': 1,
             'host_cleanup': 1,
             # host_exit() was not called, hence the entry is not existing in the counter
+        }
+        self.assertDictEqual(self.scan.counter, counter_ref, 'Function counters did not match expected values')
+
+
+class ScanGetSetIndexTestCase(unittest.TestCase):
+
+    def setUp(self) -> None:
+        self.managers = get_managers()
+        self.scan = _MockScanGetSetIndex(self.managers)
+
+    def tearDown(self) -> None:
+        # Close managers
+        self.managers.close()
+
+    def test_set_scan_index_raise(self):
+        with self.assertRaises(ValueError):
+            self.scan.set_scan_index(-1)
+
+    def test_call_counters(self):
+        # Run the scan
+        self.scan.run()
+
+        # Verify counters
+        counter_ref = {
+            'init_scan_elements': 1,
+            'host_enter': 1,
+            'host_setup': 1,
+            '_dax_control_flow_setup': 1,
+            'device_setup': 1,
+            # The last point is finished, so plus 1. Subtract skipped points
+            'run_point': self.scan.STOP + 1 - (self.scan.SKIP_TO - self.scan.SKIP_AT),
+            'device_cleanup': 1,
+            '_dax_control_flow_cleanup': 1,
+            'host_cleanup': 1,
+            'host_exit': 1,  # host_exit() is called when using stop_scan()
         }
         self.assertDictEqual(self.scan.counter, counter_ref, 'Function counters did not match expected values')
 

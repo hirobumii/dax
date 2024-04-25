@@ -37,3 +37,7 @@ or three-component version number. See the following examples.
 - `v6.1.1` for a minor release containing bug fixes.
 
 Starting from `v6.0`, the major version number of DAX will match the version of the targeted ARTIQ release.
+
+## Style Guide
+
+DAX follows the [pep8](https://peps.python.org/pep-0008/) style guide with [rst](https://www.sphinx-doc.org/en/master/usage/restructuredtext/basics.html) field lists for docstrings.

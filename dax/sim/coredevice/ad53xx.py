@@ -18,6 +18,12 @@ def _mu_to_voltage(voltage_mu: TInt32, *, vref: TFloat, offset_dacs: TInt32 = 0x
 class AD53xx(DaxSimDevice):
     _NUM_CHANNELS = 32
     """Number of output channels."""
+    _DAC_X = -1
+    """Not-set value for the DAC register."""
+    _OFFSET_X = float('nan')
+    """Not-set value for the offset register."""
+    _GAIN_X = float('nan')
+    """Not-set value for the gain register."""
 
     def __init__(self, dmgr, spi_device,
                  div_write=4, vref=5., offset_dacs=8192, **kwargs):
@@ -45,9 +51,9 @@ class AD53xx(DaxSimDevice):
         self.offset_dacs = offset_dacs
 
         # Internal registers
-        self._dac_reg_mu = [0] * self._NUM_CHANNELS  # Kept in machine units for JIT conversion
-        self._offset_reg = [0.0] * self._NUM_CHANNELS  # Float signals can only take float values
-        self._gain_reg = [0.0] * self._NUM_CHANNELS  # Float signals can only take float values
+        self._dac_reg_mu = [self._DAC_X] * self._NUM_CHANNELS  # Kept in machine units for JIT conversion
+        self._offset_reg = [self._OFFSET_X] * self._NUM_CHANNELS  # Float signals can only take float values
+        self._gain_reg = [self._GAIN_X] * self._NUM_CHANNELS  # Float signals can only take float values
 
     def _spi_write_callback(self, data):
         data >>= 8
@@ -107,10 +113,13 @@ class AD53xx(DaxSimDevice):
 
     def _update_signals(self):
         for i in range(self._NUM_CHANNELS):
-            v_out = _mu_to_voltage(self._dac_reg_mu[i], vref=self.vref, offset_dacs=self.offset_dacs)
-            self._dac[i].push(v_out)
-            self._offset[i].push(self._offset_reg[i])
-            self._gain[i].push(self._gain_reg[i])
+            if self._dac_reg_mu[i] != self._DAC_X:
+                v_out = _mu_to_voltage(self._dac_reg_mu[i], vref=self.vref, offset_dacs=self.offset_dacs)
+                self._dac[i].push(v_out)
+            if self._offset_reg[i] is not self._OFFSET_X:  # Use `is` for an identity comparison
+                self._offset[i].push(self._offset_reg[i])
+            if self._gain_reg[i] is not self._GAIN_X:  # Use `is` for an identity comparison
+                self._gain[i].push(self._gain_reg[i])
 
     # Note: 40 channels is too large, but this is taken from the ARTIQ driver
     # noinspection PyDefaultArgument

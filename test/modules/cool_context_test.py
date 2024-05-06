@@ -1,55 +1,42 @@
 import typing
 import unittest
+import unittest.mock
 import numpy as np
 
-import artiq.coredevice
+import artiq.coredevice.edge_counter
 import artiq.language.units
 
 from dax.experiment import *
-from dax.modules.cool_context import CoolContext, CoolContextError
 from dax.interfaces.detection import DetectionInterface
+from dax.modules.cool_context import CoolContextError, CoolContext, CoolContextCounter
 from dax.util.artiq import get_managers
 
 import test.helpers
 
 
-class _MockDetectionModule(DaxModule, DetectionInterface):
-
-    def build(self, state_detection_threshold: int):  # type: ignore[override]
-        self.state_detection_threshold = state_detection_threshold
-
-    def init(self) -> None:
-        pass
-
-    def post_init(self) -> None:
-        pass
-
-    def get_pmt_array(self) -> typing.List[artiq.coredevice.edge_counter.EdgeCounter]:
-        raise NotImplementedError
-
-    def get_state_detection_threshold(self) -> int:
-        return self.state_detection_threshold
-
-    def get_default_detection_time(self) -> float:
-        return 100 * us
-
-
-class _TestSystem(DaxSystem):
+class _CoolContextSystem(DaxSystem):
     SYS_ID = 'unittest_system'
     SYS_VER = 0
     CORE_LOG_KEY = None
     DAX_INFLUX_DB_KEY = None
 
+    CONTEXT_CLS = CoolContext
+    NUM_CHANNELS = 5
+
     def build(self, state_detection_threshold=2, **kwargs) -> None:  # type: ignore[override]
-        super(_TestSystem, self).build()
-        self.detection = _MockDetectionModule(self, 'detection', state_detection_threshold=state_detection_threshold)
-        self.cool_context = CoolContext(self, 'cool_context', **kwargs)
+        super().build()
+        self.detection = _MockDetectionModule(self, 'detection',
+                                              state_detection_threshold=state_detection_threshold,
+                                              num_channels=self.NUM_CHANNELS)
+        self.cool_context = self.CONTEXT_CLS(self, 'cool_context', **kwargs)
 
 
 class CoolContextTestCase(unittest.TestCase):
+    SYSTEM_CLS = _CoolContextSystem
+
     def setUp(self) -> None:
         self.managers = get_managers()
-        self.s = _TestSystem(self.managers)
+        self.s = self.SYSTEM_CLS(self.managers)
         self.s.dax_init()
         self.c = self.s.cool_context
 
@@ -259,3 +246,75 @@ class CoolContextTestCase(unittest.TestCase):
     def test_kernel_invariants(self):
         # Test kernel invariants
         test.helpers.test_system_kernel_invariants(self, self.s)
+
+
+class _MockDetectionModule(DaxModule, DetectionInterface):
+
+    def build(self, state_detection_threshold: int, num_channels: int):  # type: ignore[override]
+        self.state_detection_threshold = state_detection_threshold
+        self.num_channels = num_channels
+
+    def init(self) -> None:
+        pass
+
+    def post_init(self) -> None:
+        pass
+
+    def get_pmt_array(self) -> typing.List[artiq.coredevice.edge_counter.EdgeCounter]:
+        return [unittest.mock.Mock(artiq.coredevice.edge_counter.EdgeCounter) for _ in range(self.num_channels)]
+
+    def get_state_detection_threshold(self) -> int:
+        return self.state_detection_threshold
+
+    def get_default_detection_time(self) -> float:
+        return 100 * us
+
+
+class _CoolContextCounterSystem(_CoolContextSystem):
+    CONTEXT_CLS = CoolContextCounter
+
+    def build(self, auto_reset=True, **kwargs) -> None:  # type: ignore[override]
+        super().build(auto_reset=auto_reset, **kwargs)
+
+
+class CoolContextCounterTestCase(CoolContextTestCase):
+    SYSTEM_CLS = _CoolContextCounterSystem
+
+    TEST_DATA = [
+        [CoolContextCounter.DEFAULT_COUNT_THRESHOLD + 1, 0, CoolContextCounter.DEFAULT_COUNT_THRESHOLD + 9],
+        [CoolContextCounter.DEFAULT_COUNT_THRESHOLD + 2, 0, CoolContextCounter.DEFAULT_COUNT_THRESHOLD + 8],
+        [CoolContextCounter.DEFAULT_COUNT_THRESHOLD + 2, 0, CoolContextCounter.DEFAULT_COUNT_THRESHOLD + 7],
+        [CoolContextCounter.DEFAULT_COUNT_THRESHOLD + 3, 0, CoolContextCounter.DEFAULT_COUNT_THRESHOLD + 6],
+        [CoolContextCounter.DEFAULT_COUNT_THRESHOLD + 3, 0, CoolContextCounter.DEFAULT_COUNT_THRESHOLD + 5],
+        [CoolContextCounter.DEFAULT_COUNT_THRESHOLD + 3, 0, CoolContextCounter.DEFAULT_COUNT_THRESHOLD + 4],
+    ]
+
+    def _append_data(self):
+        with self.c:
+            # Check that counters are reset
+            counters_ref = [0] * self.SYSTEM_CLS.NUM_CHANNELS
+            self.assertListEqual(self.c._counter, counters_ref)
+            for i, d in enumerate(self.TEST_DATA, start=1):
+                # Append
+                self.c.append(d)
+                # Check counters
+                counters_ref[1] = i
+                self.assertListEqual(self.c._counter, counters_ref)
+
+    def test_reset_counters(self):
+        # Append data (with assertions included)
+        self._append_data()
+        # Append data again to ensure values are automatically reset
+        self._append_data()
+        # Now manually reset counters
+        self.c.reset_counters()
+        self.assertListEqual(self.c._counter, [0] * self.SYSTEM_CLS.NUM_CHANNELS)
+
+    def test_get_num_lost_ions(self):
+        # Append data
+        self._append_data()
+        # Test ion loss detection
+        num_violations = len(self.TEST_DATA)
+        self.assertEqual(self.c.get_num_lost_ions(num_violations - 1), 1)
+        self.assertEqual(self.c.get_num_lost_ions(num_violations), 1)
+        self.assertEqual(self.c.get_num_lost_ions(num_violations + 1), 0)

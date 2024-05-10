@@ -63,11 +63,11 @@
         "src-pythonparser": "src-pythonparser"
       },
       "locked": {
-        "lastModified": 1704336104,
-        "narHash": "sha256-aeOcN+E+vnzkgSurZUl56SsKuobY/4su/QOJhaIjhxM=",
+        "lastModified": 1710905793,
+        "narHash": "sha256-X0XhptuI/PXFUawtCAwDwYadT5EFY/K9Isg+vuS/TDk=",
         "ref": "release-7",
-        "rev": "329c5c1af80757918eddba21be3afafd0cf19281",
-        "revCount": 8187,
+        "rev": "db79100a56c1778e4eee0f039d1c3b5b4fbc8bbe",
+        "revCount": 8190,
         "type": "git",
         "url": "https://github.com/m-labs/artiq"
       },
@@ -136,11 +136,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1706553329,
-        "narHash": "sha256-ke6ISofCM6+tWEx9Xpgm34zgL4xSo/SmXTEJ66+r/fo=",
+        "lastModified": 1715377543,
+        "narHash": "sha256-JdHNJhgGkWqqUcsLfoZ7B/v4l6uwpegQvJuJAkfi2dw=",
         "ref": "refs/heads/master",
-        "rev": "720d57d3559eeda8a8acb0a1ee0eb22f7d6473eb",
-        "revCount": 102,
+        "rev": "1ca15e9b607eb88a17e3dcab022cb0d31c8f2fea",
+        "revCount": 104,
         "type": "git",
         "url": "https://gitlab.com/duke-artiq/flake8-artiq.git"
       },
@@ -306,11 +306,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1707011424,
-        "narHash": "sha256-T259JDDdDq/i8WswldstQ4bBShfL/DG5cP09jPwSaRY=",
+        "lastModified": 1714081850,
+        "narHash": "sha256-+zts5WigebrD8eg787dYlbByEBSXNGp7/ghRtcGkIDc=",
         "ref": "refs/heads/master",
-        "rev": "2c399c12b207e9edb8e55323a8fd0ee925dad778",
-        "revCount": 294,
+        "rev": "a53849ade1400e30ac7399bcb05ae8508e725f48",
+        "revCount": 298,
         "type": "git",
         "url": "https://gitlab.com/duke-artiq/trap-dac-utils.git"
       },

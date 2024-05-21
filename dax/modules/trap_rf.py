@@ -208,7 +208,7 @@ class TrapRfModule(DaxModule):
         amp_scale_list = np.power(10.0, (amp_list / 20))  # type: ignore
         assert isinstance(amp_scale_list, np.ndarray)  # To help the type checker
         assert amp_scale_list.max() <= 1.0, 'Amplitude scale cannot be greater than 1.0'
-        assert amp_scale_list.max() >= 0.0, 'Amplitude scale cannot be less than 0.0'
+        assert amp_scale_list.min() >= 0.0, 'Amplitude scale cannot be less than 0.0'
 
         # Transform amplitudes to machine units (ASF)
         asf_list = np.vectorize(self._trap_rf.amplitude_to_asf)(amp_scale_list)

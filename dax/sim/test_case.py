@@ -50,6 +50,7 @@ class PeekTestCase(unittest.TestCase):
     def construct_env(self, env_class: typing.Type[__E_T], *,
                       device_db: typing.Union[str, typing.Dict[str, typing.Any], None] = None,
                       logging_level: typing.Union[int, str] = logging.NOTSET,
+                      add_cleanup: bool = True,
                       build_args: typing.Sequence[typing.Any] = (),
                       build_kwargs: typing.Optional[typing.Dict[str, typing.Any]] = None,
                       env_kwargs: typing.Optional[typing.Dict[str, typing.Any]] = None,
@@ -64,6 +65,7 @@ class PeekTestCase(unittest.TestCase):
         :param env_class: The environment class to construct
         :param device_db: The device DB to use (defaults to file configured in :attr:`DEFAULT_DEVICE_DB`)
         :param logging_level: The desired logging level
+        :param add_cleanup: Uses :func:`unittest.TestCase.addCleanup` to ensure cleanup of the ARTIQ manager objects
         :param build_args: Positional arguments passed to the build function of the environment
         :param build_kwargs: Keyword arguments passed to the build function of the environment
         :param env_kwargs: Keyword arguments passed to the argument parser of the environment
@@ -80,6 +82,7 @@ class PeekTestCase(unittest.TestCase):
         assert issubclass(env_class, HasEnvironment), 'The environment class must be a subclass of HasEnvironment'
         assert isinstance(device_db, (str, dict)) or device_db is None, 'Device DB must be of type str, dict, or None'
         assert isinstance(logging_level, (int, str)), 'Logging level must be of type int or str'
+        assert isinstance(add_cleanup, bool), 'Add cleanup flag must be a bool'
         assert isinstance(build_args, collections.abc.Sequence), 'Build arguments must be a sequence'
         assert isinstance(build_kwargs, dict), 'Build keyword arguments must be a dict'
         assert all(isinstance(k, str) for k in build_kwargs), 'Keys of the build kwargs dict must be of type str'
@@ -109,10 +112,16 @@ class PeekTestCase(unittest.TestCase):
         _logger.debug('Converting device DB')
         enable_dax_sim(ddb=device_db, enable=True, logging_level=logging_level, output='peek', moninj_service=False)
 
+        # Construct managers
+        _logger.debug('Constructing managers')
+        managers = get_managers(device_db, expid=expid, arguments=env_kwargs, **kwargs)
+        if add_cleanup:
+            _logger.debug('Adding cleanup for managers')
+            self.addCleanup(managers.close)
+
         # Construct environment, which will also construct a new signal manager
         _logger.debug('Constructing environment')
-        env = env_class(get_managers(device_db, expid=expid, arguments=env_kwargs, **kwargs),
-                        *build_args, **build_kwargs)
+        env = env_class(managers, *build_args, **build_kwargs)
 
         # Store the new signal manager
         _logger.debug('Retrieving peek signal manager')

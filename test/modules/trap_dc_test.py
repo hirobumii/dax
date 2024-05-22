@@ -44,9 +44,11 @@ class _DmaTestSystem(DaxSystem):
     def build(self, **kwargs) -> None:  # type: ignore[override]
         with temp_dir():
             super(_DmaTestSystem, self).build()
-            f = open("test_map.csv", "w")
+            with open("test_map.csv", "w") as f:
+                pass
             os.makedirs(_CONFIG_PATH)
-            open(_CONFIG_PATH + "/dx.csv", "w+")
+            with open(_CONFIG_PATH + "/dx.csv", "w+"):
+                pass
             self.trap_dc = DmaTrapDcModule(self,
                                            'trap_dc',
                                            solution_path='.',
@@ -63,9 +65,11 @@ class _TestSystem(DaxSystem):
     def build(self, **kwargs) -> None:  # type: ignore[override]
         with temp_dir():
             super(_TestSystem, self).build()
-            f = open("test_map.csv", "w")
+            with open("test_map.csv", "w") as f:
+                pass
             os.makedirs(_CONFIG_PATH)
-            open(_CONFIG_PATH + "/dx.csv", "w+")
+            with open(_CONFIG_PATH + "/dx.csv", "w+"):
+                pass
             self.trap_dc = TrapDcModule(self,
                                         'trap_dc',
                                         key='zotino0',
@@ -323,9 +327,11 @@ class TrapDcTestCase(dax.sim.test_case.PeekTestCase):
                 headers = mock_read_solution.return_value[0]
                 mock_read_channel_map.return_value = self.generate_map_data(
                     headers)
-                open('test.csv', 'w')
+                map_filename = 'test.csv'
+                with open(map_filename, 'w'):
+                    pass
                 reader = ZotinoReader(pathlib.Path('.'),
-                                      pathlib.Path('test.csv'))
+                                      pathlib.Path(map_filename))
                 reader.init(self.env.trap_dc._zotino)
 
                 read_solution = reader.read_solution("sequential.csv")
@@ -387,9 +393,11 @@ class TrapDcTestCase(dax.sim.test_case.PeekTestCase):
             self.env.trap_dc.init()
             mock_read_channel_map.return_value = self.MAP_DATA
             mock_read_solution.return_value = self.PATH_DATA
-            open('test.csv', 'w')
+            map_filename = 'test.csv'
+            with open(map_filename, 'w'):
+                pass
             reader = ZotinoReader(pathlib.Path('.'),
-                                  pathlib.Path('test.csv'))
+                                  pathlib.Path(map_filename))
             reader.init(self.env.trap_dc._zotino)
             # below is an example of one possible expected payload
             # channels not required to be ordered, only paired with correct voltages
@@ -772,9 +780,11 @@ class TrapDcTestCase(dax.sim.test_case.PeekTestCase):
 
             s = self._construct_env()
             s.trap_dc.init()
-            open('test.csv', 'w')
+            map_filename = 'test.csv'
+            with open(map_filename, 'w'):
+                pass
             reader = ZotinoReader(pathlib.Path('.'),
-                                  pathlib.Path('test.csv'))
+                                  pathlib.Path(map_filename))
             reader.init(self.env.trap_dc._zotino)
             packed_solution = reader.solution_to_mu(test_solution)
             s.trap_dc.set_line(packed_solution[0])

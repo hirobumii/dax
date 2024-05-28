@@ -60,6 +60,7 @@ class TrapRfModule(DaxModule):
     _default_resonance_diff: float
     _default_ramp_slope: float
     _ramp_cutoff: float
+    _cache_last_asf_key: str
     _trap_rf: artiq.coredevice.ad9910.AD9910
     _system: DaxSystem
     _resonance_freq: float
@@ -88,20 +89,22 @@ class TrapRfModule(DaxModule):
         assert isinstance(default_ramp_slope, float)
         assert default_ramp_slope > 0 * Hz
         assert isinstance(ramp_cutoff, float)
-        assert ramp_cutoff <= 0.0 * dB, 'Ramp cutoff cannot be greater than 0 dB'
+        assert self._MIN_AMP <= ramp_cutoff <= 0.0 * dB, 'Ramp cutoff must be between min amp and 0 dB'
 
         # Check class variables
         assert self._MAX_AMP <= 0.0 * dB, 'Maximum amplitude cannot be more than 0 dB'
         assert self._MIN_AMP < self._MAX_AMP, 'Minimum amplitude must be less than the maximum amplitude'
         assert 0x00 <= self._ATT_MU <= 0xff, 'Invalid attenuation value'
         assert self._RAMP_STEP_PERIOD >= 1.0 * ms, 'Ramp step period cannot be too small (it provides slack)'
-        self.update_kernel_invariants('_CACHE_LAST_ASF_KEY', '_ATT_MU', '_RAMP_STEP_PERIOD')
+        self.update_kernel_invariants('_ATT_MU', '_RAMP_STEP_PERIOD')
 
         # Store attributes
         self._default_resonance_freq = default_resonance_freq
         self._default_resonance_diff = default_resonance_diff
         self._default_ramp_slope = default_ramp_slope
         self._ramp_cutoff = ramp_cutoff
+        self._cache_last_asf_key = self.get_system_key(self._CACHE_LAST_ASF_KEY)
+        self.update_kernel_invariants('_cache_last_asf_key')
 
         # Trap RF device
         self._trap_rf = self.get_device(key, artiq.coredevice.ad9910.AD9910)
@@ -170,7 +173,8 @@ class TrapRfModule(DaxModule):
         self.logger.debug(f'Ramp trap RF, target amplitude: {amp} dB')
 
         # Get last ASF from cache
-        last_asf = self.core_cache.get(self._CACHE_LAST_ASF_KEY)
+        last_asf = self.core_cache.get(self._cache_last_asf_key)
+        self.logger.debug(f"Ramp trap RF, cached last asf: {last_asf}")
 
         # Check if the system was just booted
         boot: bool = len(last_asf) == 0
@@ -216,7 +220,7 @@ class TrapRfModule(DaxModule):
             # Compress the list of values for efficiency, potentially speeds up ramping by removing values
             asf_list = np.asarray([k for k, _ in itertools.groupby(asf_list)], dtype=np.int32)
             assert len(asf_list) > 0, 'Length of the asf list cannot be zero'
-        if init_amp >= self._ramp_cutoff and asf_list[0] != last_asf:
+        if init_amp >= self._ramp_cutoff and asf_list[0] != last_asf[0]:
             raise RuntimeError('First ASF of ramp does not match last cached value, '
                                'use safety ramp down to return to a consistent state')
 
@@ -247,10 +251,10 @@ class TrapRfModule(DaxModule):
             # Set attenuation to desired value
             self._trap_rf.set_att_mu(self._ATT_MU)
             # Store minimum amplitude in cache
-            self.core_cache.put(self._CACHE_LAST_ASF_KEY, [0])
+            self.core_cache.put(self._cache_last_asf_key, [0])
 
         # Extract cached value
-        last_asf = self.core_cache.get(self._CACHE_LAST_ASF_KEY)
+        last_asf = self.core_cache.get(self._cache_last_asf_key)
         if len(last_asf) == 0:
             raise IndexError('Trap RF last ASF cache line was empty for unknown reason, aborting for safety')
 
@@ -305,7 +309,7 @@ class TrapRfModule(DaxModule):
         """
 
         # Get last ASF from cache
-        last_asf = self.core_cache.get(self._CACHE_LAST_ASF_KEY)
+        last_asf = self.core_cache.get(self._cache_last_asf_key)
 
         # Check if the system was just booted
         boot: bool = len(last_asf) == 0
@@ -442,7 +446,7 @@ class TrapRfModule(DaxModule):
         """
         if not self._system.dax_sim_enabled:
             # Check if the system was just booted
-            last_asf = self.core_cache.get(self._CACHE_LAST_ASF_KEY)
+            last_asf = self.core_cache.get(self._cache_last_asf_key)
             if len(last_asf) == 0:
                 # Device was just booted, trap RF is off
                 return False

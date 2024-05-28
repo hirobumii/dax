@@ -228,6 +228,22 @@ class TrapRfTestCase(dax.sim.test_case.PeekTestCase):
                 self.env.trap_rf.safety_ramp_down()
                 self.assertFalse(self.env.trap_rf.is_enabled(), 'Trap RF enabled flag not set correctly')
 
+    @unittest.skipUnless(CI_ENABLED, 'Not in a CI environment, skipping long test')
+    def test_cache_poisioning(self):
+        self.env.dax_init()
+
+        for amp in [10.0, -4.5, -60.8, 5.6, -90.0]:
+            with self.subTest(amplitude=amp):
+                # Ramp up
+                self.env.trap_rf.ramp(-10.0, self.RESONANCE_FREQ)
+                # Poison cache
+                self.env.core_cache.put(self.env.trap_rf._cache_last_asf_key, [1])
+                # Ramp
+                with self.assertRaises(RuntimeError):
+                    self.env.trap_rf.ramp(amp, self.RESONANCE_FREQ)
+                # Safety ramp down
+                self.env.trap_rf.safety_ramp_down()
+
     def test_get_freq_fallback(self):
         with self.assertRaises(KeyError):
             self.env.trap_rf.get_freq()

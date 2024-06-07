@@ -1,7 +1,7 @@
 name: dax
 channels:
   - http://build-mblab.duckdns.org/conda-v7
-  - https://conda.m-labs.hk/artiq
+  - https://conda.m-labs.hk/artiq-legacy
   - conda-forge
 dependencies:
   # DAX dependencies

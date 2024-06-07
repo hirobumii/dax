@@ -786,6 +786,11 @@ class CalibrationJob(BaseJob):
     """Path to the file that the meta experiment is inserted into. Should only be written to via the decorator calling
     ``build_meta_exp()``."""
 
+    CORE_ATTR: typing.ClassVar[typing.Optional[str]] = 'core'
+    """Attribute name of the core device (ignored if the attribute is not found) or :const:`None` to disable.
+    The core device is used to close communications before pausing an experiment.
+    """
+
     _expid: typing.Dict[str, typing.Any]
 
     @classmethod
@@ -923,6 +928,8 @@ class CalibrationJob(BaseJob):
                                              broadcast=True, persist=True, archive=False)
                         self._dax_scheduler.submit(cls.get_name(), policy=str(Policy.GREEDY), depth=1, start_depth=1,
                                                    priority=self._scheduler.priority + 1)
+                        if cls.CORE_ATTR is not None and hasattr(self._check_exp, cls.CORE_ATTR):
+                            getattr(self._check_exp, cls.CORE_ATTR).comm.close()  # Close communications before pausing
                         dax.util.artiq.pause_strict_priority(self._scheduler)
                         self.logger.info('Diagnose finished, continuing to calibration')
                     except dax.base.exceptions.OutOfSpecError:
@@ -1022,6 +1029,7 @@ class CalibrationJob(BaseJob):
         assert isinstance(self.CALIBRATION_TIMEOUT, str) or self.CALIBRATION_TIMEOUT is None, \
             'The calibration timeout attribute must be of type str or None'
         assert isinstance(self.GREEDY_FAILURE, bool), 'The greedy failure attribute must be of type bool'
+        assert isinstance(self.CORE_ATTR, str) or self.CORE_ATTR is None, 'Core attribute must be of type str or None'
         if self.INTERVAL is not None:
             self.logger.warning(
                 f'Non-None INTERVAL "{self.INTERVAL}" could result in unexpected behavior of calibration jobs.')

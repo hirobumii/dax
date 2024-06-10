@@ -104,35 +104,8 @@ class DaxControlFlow(dax.base.system.DaxBase, abc.ABC):
             self.host_enter()
 
             while self._dax_control_flow_while():
-
-                while self._dax_control_flow_scheduler.check_pause():
-                    # Pause the run
-                    self.logger.debug('Pausing run')
-                    getattr(self, self.DAX_CONTROL_FLOW_CORE_ATTR).comm.close()  # Close communications before pausing
-                    self._dax_control_flow_scheduler.pause()  # Can raise a TerminationRequested exception
-                    self.logger.debug('Resuming run')
-
-                try:
-                    # Coming from a host context, perform host setup
-                    self.logger.debug('Performing host setup')
-                    self.host_setup()
-                    self.logger.debug('Performing DAX control flow setup')
-                    self._dax_control_flow_setup()
-
-                    # Execute the run_point control flow
-                    if self._dax_control_flow_is_kernel():
-                        self.logger.debug('Running experiment on core device')
-                        self._dax_control_flow_run_kernel()
-                    else:
-                        self.logger.debug('Running experiment on host')
-                        self._dax_control_flow_run_portable()
-
-                finally:
-                    # One time host cleanup
-                    self.logger.debug('Performing DAX control flow cleanup')
-                    self._dax_control_flow_cleanup()
-                    self.logger.debug('Performing host cleanup')
-                    self.host_cleanup()
+                # Call the run while code
+                self._dax_control_flow_run_while()
 
         except TerminationRequested:
             # Run was terminated
@@ -143,6 +116,42 @@ class DaxControlFlow(dax.base.system.DaxBase, abc.ABC):
             # Call the host exit code
             self.logger.debug('Performing host exit')
             self.host_exit()
+
+    @host_only
+    def _dax_control_flow_run_while(self) -> None:
+        """Control flow function that runs while :func:`_dax_control_flow_while` is :const:`True`.
+
+        This function can for example be overridden to handle additional errors and then resume the control flow.
+        """
+
+        while self._dax_control_flow_scheduler.check_pause():
+            # Pause the run
+            self.logger.debug('Pausing run')
+            getattr(self, self.DAX_CONTROL_FLOW_CORE_ATTR).comm.close()  # Close communications before pausing
+            self._dax_control_flow_scheduler.pause()  # Can raise a TerminationRequested exception
+            self.logger.debug('Resuming run')
+
+        try:
+            # Coming from a host context, perform host setup
+            self.logger.debug('Performing host setup')
+            self.host_setup()
+            self.logger.debug('Performing DAX control flow setup')
+            self._dax_control_flow_setup()
+
+            # Execute the run_point control flow
+            if self._dax_control_flow_is_kernel():
+                self.logger.debug('Running experiment on core device')
+                self._dax_control_flow_run_kernel()
+            else:
+                self.logger.debug('Running experiment on host')
+                self._dax_control_flow_run_portable()
+
+        finally:
+            # Host cleanup
+            self.logger.debug('Performing DAX control flow cleanup')
+            self._dax_control_flow_cleanup()
+            self.logger.debug('Performing host cleanup')
+            self.host_cleanup()
 
     @kernel
     def _dax_control_flow_run_kernel(self):  # type: () -> None

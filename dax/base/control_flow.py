@@ -104,8 +104,8 @@ class DaxControlFlow(dax.base.system.DaxBase, abc.ABC):
             self.host_enter()
 
             while self._dax_control_flow_while():
-                # Call the run while code
-                self._dax_control_flow_run_while()
+                # Call the host run code
+                self._dax_control_flow_host_run()
 
         except TerminationRequested:
             # Run was terminated
@@ -118,10 +118,10 @@ class DaxControlFlow(dax.base.system.DaxBase, abc.ABC):
             self.host_exit()
 
     @host_only
-    def _dax_control_flow_run_while(self) -> None:
-        """Control flow function that runs while :func:`_dax_control_flow_while` is :const:`True`.
+    def _dax_control_flow_host_run(self) -> None:
+        """Control flow function that runs on the host while :func:`_dax_control_flow_while` is :const:`True`.
 
-        This function can for example be overridden to handle additional errors and then resume the control flow.
+        This function can for example be overridden to handle errors on the host and then resume the control flow.
         """
 
         while self._dax_control_flow_scheduler.check_pause():

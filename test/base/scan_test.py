@@ -143,6 +143,24 @@ class _MockScanGetSetIndex(_MockScan1):
         self.counter['run_point'] += 1
 
 
+class _MockScanCancelPoint(_MockScan1):
+    STOP = 5
+
+    def host_enter(self) -> None:
+        self.cancel_count = 0
+        return super().host_enter()
+
+    def run_point(self, point, index):  # type: (typing.Any, typing.Any) -> None
+        assert self.get_scan_index() == 0, 'Test failed, scan index incremented'
+        self.cancel_point()
+
+        if self.cancel_count == self.STOP:
+            self.stop_scan()
+
+        self.cancel_count += 1
+        self.counter['run_point'] += 1
+
+
 class _MockScanStop(_MockScan1):
     STOP = 5
 
@@ -835,6 +853,37 @@ class ScanGetSetIndexTestCase(unittest.TestCase):
             'device_setup': 1,
             # The last point is finished, so plus 1. Subtract skipped points
             'run_point': self.scan.STOP + 1 - (self.scan.SKIP_TO - self.scan.SKIP_AT),
+            'device_cleanup': 1,
+            '_dax_control_flow_cleanup': 1,
+            'host_cleanup': 1,
+            'host_exit': 1,  # host_exit() is called when using stop_scan()
+        }
+        self.assertDictEqual(self.scan.counter, counter_ref, 'Function counters did not match expected values')
+
+
+class ScanCancelPointTestCase(unittest.TestCase):
+
+    def setUp(self) -> None:
+        self.managers = get_managers()
+        self.scan = _MockScanCancelPoint(self.managers)
+
+    def tearDown(self) -> None:
+        # Close managers
+        self.managers.close()
+
+    def test_call_counters(self):
+        # Run the scan
+        self.scan.run()
+
+        # Verify counters
+        counter_ref = {
+            'init_scan_elements': 1,
+            'host_enter': 1,
+            'host_setup': 1,
+            '_dax_control_flow_setup': 1,
+            'device_setup': 1,
+            # The last point is finished, so plus 1. Subtract skipped points
+            'run_point': self.scan.STOP + 1,
             'device_cleanup': 1,
             '_dax_control_flow_cleanup': 1,
             'host_cleanup': 1,

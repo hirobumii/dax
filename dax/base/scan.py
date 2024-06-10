@@ -197,6 +197,7 @@ class DaxScan(dax.base.control_flow.DaxControlFlow, abc.ABC):
     _dax_scan_infinite: bool
     _dax_scan_elements: typing.List[typing.Any]
     _dax_scan_index: np.int32
+    _dax_scan_cancel: bool
 
     def build(self, *args: typing.Any, **kwargs: typing.Any) -> None:
         """Build the scan object using the :func:`build_scan` function.
@@ -538,16 +539,20 @@ class DaxScan(dax.base.control_flow.DaxControlFlow, abc.ABC):
 
     @portable
     def _dax_control_flow_run(self):  # type: () -> None
+        # Clear cancel flag
+        self._dax_scan_cancel = False
+
         # Run for one point
         point, index = self._dax_scan_elements[self._dax_scan_index]
         self.run_point(point, index)
 
-        # Increment index
-        self._dax_scan_index += np.int32(1)
+        if not self._dax_scan_cancel:
+            # Increment index
+            self._dax_scan_index += np.int32(1)
 
-        # Handle infinite scan
-        if self._dax_scan_infinite and self._dax_scan_index == len(self._dax_scan_elements):
-            self._dax_scan_index = np.int32(0)
+            # Handle infinite scan
+            if self._dax_scan_infinite and self._dax_scan_index == len(self._dax_scan_elements):
+                self._dax_scan_index = np.int32(0)
 
     """Scan-specific functionality"""
 
@@ -573,6 +578,8 @@ class DaxScan(dax.base.control_flow.DaxControlFlow, abc.ABC):
 
         # Index of current scan element
         self._dax_scan_index = np.int32(0)
+        # Cancel flag
+        self._dax_scan_cancel = False
 
         # Call super
         super(DaxScan, self).run()
@@ -589,7 +596,7 @@ class DaxScan(dax.base.control_flow.DaxControlFlow, abc.ABC):
 
         When called after :func:`stop_scan` was called, the return value is undefined.
 
-        See also :func:`set_scan_index` and :func:`stop_scan`.
+        See also :func:`set_scan_index`, :func:`cancel_point`, and :func:`stop_scan`.
         """
         return self._dax_scan_index
 
@@ -606,13 +613,24 @@ class DaxScan(dax.base.control_flow.DaxControlFlow, abc.ABC):
 
         This function should not be called after :func:`stop_scan` was called.
 
-        See also :func:`get_scan_index` and :func:`stop_scan`.
+        See also :func:`get_scan_index`, :func:`cancel_point`, and :func:`stop_scan`.
 
         :param index: The new index, must be greater or equal to zero and less than the number of scan elements
         """
         if index < 0 or index >= len(self._dax_scan_elements):
             raise ValueError("scan index out of range")
         self._dax_scan_index = np.int32(index)
+
+    @portable
+    def cancel_point(self) -> TNone:
+        """Cancel the current scan point.
+
+        This function can **only** be called from the :func:`run_point` function.
+        When called, the next increment of the scan index (see :func:`get_scan_index` and :func:`set_scan_index`) is
+        cancelled, which effectively means that the same point will run again and the next call to :func:`run_point`
+        will yield the exact same values.
+        """
+        self._dax_scan_cancel = True
 
     @portable
     def stop_scan(self):  # type: () -> None

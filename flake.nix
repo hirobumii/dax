@@ -1,6 +1,6 @@
 {
   inputs = {
-    artiqpkgs.url = git+https://github.com/m-labs/artiq?ref=release-7;
+    artiqpkgs.url = git+https://github.com/m-labs/artiq?ref=release-8;
     nixpkgs.follows = "artiqpkgs/nixpkgs";
     sipyco.follows = "artiqpkgs/sipyco";
     flake8-artiq = {
@@ -59,8 +59,8 @@
             ] ++ dax.propagatedBuildInputs))
             # Required for compile/hardware testcases
             pkgs.unixtools.ping
-            pkgs.lld_11
-            pkgs.llvm_11
+            pkgs.lld_14
+            pkgs.llvm_14
           ];
         };
 

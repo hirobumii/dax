@@ -18,6 +18,7 @@ import artiq.master.databases
 import artiq.frontend.artiq_run  # type: ignore[import]
 
 from dax import __version__ as _dax_version
+from dax.util.artiq_version import ARTIQ_MAJOR_VERSION
 
 __all__ = ['is_kernel', 'is_portable', 'is_host_only', 'is_rpc', 'is_decorated',
            'default_enumeration_value',
@@ -330,7 +331,8 @@ def get_managers(device_db: typing.Union[typing.Dict[str, typing.Any], str, None
     weakref.finalize(device_mgr, device_mgr.close_devices)
 
     # Dataset DB and manager
-    dataset_db_file_name = os.path.join(tempdir.name, 'dataset_db.pyon') if dataset_db is None else dataset_db
+    ext = 'mdb' if ARTIQ_MAJOR_VERSION >= 8 else 'pyon'
+    dataset_db_file_name = os.path.join(tempdir.name, f'dataset_db.{ext}') if dataset_db is None else dataset_db
     dataset_mgr = artiq.master.worker_db.DatasetManager(artiq.master.databases.DatasetDB(dataset_db_file_name))
 
     # Argument manager

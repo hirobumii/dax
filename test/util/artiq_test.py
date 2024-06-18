@@ -11,6 +11,7 @@ import artiq.experiment
 import artiq.master.worker_db
 import artiq.tools
 
+from dax.util.artiq_version import ARTIQ_MAJOR_VERSION
 import dax.util.artiq
 import dax.util.output
 
@@ -35,16 +36,26 @@ class ArtiqTestCase(unittest.TestCase):
 
     def test_get_managers_dataset_db(self):
         with dax.util.output.temp_dir():
-            dataset_db = 'dataset_db.pyon'
+            ext = 'mdb' if ARTIQ_MAJOR_VERSION >= 8 else 'pyon'
+            dataset_db_path = f'dataset_db.{ext}'
             key = 'foo'
             value = 99
 
-            with open(dataset_db, mode='x') as f:
-                # Write pyon file
-                f.write(f'{{\n    "{key}": {value}\n}}')
+            if ARTIQ_MAJOR_VERSION >= 8:
+                import lmdb
+                from sipyco import pyon
+
+                dataset_db = lmdb.open(dataset_db_path, subdir=False)
+                with dataset_db.begin(write=True) as txn:
+                    txn.put(key.encode(), pyon.encode((value, {})).encode())
+                dataset_db.close()
+            else:
+                with open(dataset_db_path, mode='x') as f:
+                    # Write pyon file
+                    f.write(f'{{\n    "{key}": {value}\n}}')
 
             # Create environment
-            with dax.util.artiq.get_managers(dataset_db=dataset_db) as managers:
+            with dax.util.artiq.get_managers(dataset_db=dataset_db_path) as managers:
                 env = artiq.experiment.EnvExperiment(managers)
                 self.assertEqual(env.get_dataset(key), value, 'Retrieved dataset did not match earlier set value')
 

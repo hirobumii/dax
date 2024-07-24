@@ -798,14 +798,11 @@ class TrapDcModule(DaxModule):
 
     @kernel
     def erase_dma(self, name: TStr):
-        """Erase a dma trace from the dma cache.
+        """Erase a DMA trace.
 
-        :param name: Name of dma trace to erase
+        :param name: Name of DMA trace to erase
         """
-        try:
-            self.core_dma.erase(name)
-        except Exception:
-            self.logger.warn("Data not found for %s when erasing", name)
+        self.core_dma.erase(name)  # Does not raise if the name does not exist
 
     @kernel
     def get_dma_handle(self,

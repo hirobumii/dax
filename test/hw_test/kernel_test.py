@@ -1,4 +1,5 @@
 import unittest
+import typing
 import numpy as np
 
 from artiq.experiment import *
@@ -156,6 +157,27 @@ class _CompilerSupportExperiment(HasEnvironment):
         return now_mu() - t  # Should be 0
 
 
+class _DMAExperiment(HasEnvironment):
+
+    core: typing.Any
+    core_dma: typing.Any
+
+    def build(self):
+        self.setattr_device('core')
+        self.setattr_device('core_dma')
+
+    @kernel
+    def record_erase_test(self, key: TStr = 'dma_record_erase_test') -> TNone:
+        # Record
+        with self.core_dma.record(key):
+            delay(1 * ms)
+
+        # Erase
+        self.core_dma.erase(key)
+        # Erase same key again (does not raise)
+        self.core_dma.erase(key)
+
+
 class _DaxSystemExperiment(DaxSystem):
     SYS_ID = 'unittest_system'
     SYS_VER = 0
@@ -269,6 +291,10 @@ class ArtiqKernelTestCase(test.hw_test.HardwareTestCase):
         env = self.construct_env(_CompilerSupportExperiment)
         t = env.negative_delay_parallel_test()
         self.assertEqual(t, 0)
+
+    def test_dma_record_erase(self):
+        env = self.construct_env(_DMAExperiment)
+        env.record_erase_test()
 
     def test_get_system_key_kernel(self):
         env = self.construct_env(_DaxSystemExperiment)

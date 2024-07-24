@@ -638,7 +638,7 @@ class BuildScanTestCase(unittest.TestCase):
             [1, 2, 3, 'a'],
             [1, 0.1],
             [1 + 4j],
-            np.empty(4, dtype=np.complex_),
+            np.empty(4, dtype=np.complex128),
             np.empty(4, dtype=np.object_),
             np.empty((4, 2), dtype=np.int32),
         ]
@@ -664,7 +664,7 @@ class BuildScanTestCase(unittest.TestCase):
             np.array([], dtype=np.int32),
             np.empty(4, dtype=np.int32),
             np.empty(4, dtype=np.int64),
-            np.empty(4, dtype=np.float_),
+            np.empty(4, dtype=np.float64),
             np.asarray(['foo', 'bar']),
         ]
         counter = itertools.count()

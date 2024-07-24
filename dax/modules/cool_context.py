@@ -190,7 +190,7 @@ class CoolContext(DaxModule):
 
             # Calculate count mean and standard deviation per histogram
             mean_stdev_counts = np.asarray([HistogramAnalyzer.histogram_to_mean_stdev_count(h) for h in histograms],
-                                           dtype=np.float_)
+                                           dtype=np.float64)
             # Transpose data and unpack
             mean_counts, stdev_counts = mean_stdev_counts.transpose()
             # Append results to count mean and standard deviation plotting datasets

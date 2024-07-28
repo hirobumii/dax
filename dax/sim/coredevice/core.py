@@ -315,7 +315,7 @@ class Core(BaseCore):
         if self._compiler is not None:
             _logger.debug('Compiling kernel...')
             result = self._compiler.compile(function, args, kwargs, *args_, **kwargs_)
-            _, kernel_library, _, _ = result
+            _, kernel_library, _, _, _ = result
             _logger.debug(f'Kernel size: {len(kernel_library)} bytes')
             return result
         else:

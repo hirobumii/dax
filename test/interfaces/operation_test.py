@@ -23,7 +23,7 @@ class _MinimalOperationImplementation(dax.interfaces.operation.OperationInterfac
         return np.int32(0)
 
     @kernel
-    def store_measurements(self, qubits: TList(TInt32)):  # type: ignore[valid-type]
+    def store_measurements(self, qubits: TList(TInt32)):
         pass
 
     @property

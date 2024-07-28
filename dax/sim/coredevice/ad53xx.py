@@ -5,7 +5,7 @@
 from artiq.language.core import *
 from artiq.language.units import *
 from artiq.language.types import TFloat, TInt32
-from artiq.coredevice.ad53xx import voltage_to_mu, AD53XX_READ_X1A, AD53XX_CMD_DATA
+from artiq.coredevice.ad53xx import voltage_to_mu, AD53XX_READ_X1A, AD53XX_CMD_DATA  # type: ignore[import-untyped]
 
 from dax.sim.device import DaxSimDevice
 from dax.sim.signal import get_signal_manager

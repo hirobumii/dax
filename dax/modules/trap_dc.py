@@ -12,8 +12,8 @@ from trap_dac_utils.reader import BaseReader
 from trap_dac_utils.schemas import LINEAR_COMBO, SMART_DMA
 from trap_dac_utils.types import LABEL_FIELD, LINE_T, SpecialCharacter, SOLUTION_T, MAP_T, CONFIG_T
 
-import artiq.coredevice.zotino
-import artiq.coredevice.ad53xx
+import artiq.coredevice.zotino  # type: ignore[import-untyped]
+import artiq.coredevice.ad53xx  # type: ignore[import-untyped]
 
 """Zotino Path and Line types"""
 _ZOTINO_KEY_T = typing.List[float]
@@ -59,21 +59,27 @@ class _SolutionAttrs:
 
     def line_delay(self) -> float:
         ld = self._attrs.get('line_delay')
-        if ld is None or not isinstance(ld, float):
+        if isinstance(ld, float):
+            return ld
+        else:
             raise ValueError("Line delay must be set to a float")
-        return ld
 
     def reverse(self) -> bool:
-        return self._attrs.get('reverse', False)
+        reverse = self._attrs.get('reverse', False)
+        if isinstance(reverse, bool):
+            return reverse
+        else:
+            raise ValueError("Reverse must be set to a bool")
 
     def multiplier(self) -> float:
-        return self._attrs.get('multiplier', 1.0)
+        return float(self._attrs.get('multiplier', 1.0))
 
     def name(self) -> str:
         name = self._attrs.get('name')
-        if name is None or not isinstance(name, str):
+        if isinstance(name, str):
+            return name
+        else:
             raise ValueError("Name must be set to a str")
-        return str(name)
 
 
 _SMART_DMA_CONFIG_T = typing.Dict[str, _SolutionAttrs]
@@ -106,8 +112,10 @@ class SmartDma(DaxModule):
 
     _post_init_kernel: bool
 
-    def build(self,  # type: ignore[override]
-              *, trap_dc: TrapDcModule, config: CONFIG_T,
+    def build(self,
+              *,
+              trap_dc: TrapDcModule,
+              config: CONFIG_T,
               post_init_kernel: bool = True) -> None:
         """Constructor of zotino linear combination module
 
@@ -457,7 +465,7 @@ class TrapDcModule(DaxModule):
     _smart_dmas: typing.List[SmartDma]
     _init_kernel: bool
 
-    def build(self,  # type: ignore[override]
+    def build(self,
               *,
               key: str,
               solution_path: str,

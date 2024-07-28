@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 import abc
 import typing
 import operator
@@ -48,7 +50,7 @@ _BOOL_VALUES: typing.FrozenSet[_BOOL_T] = _INT_SPECIAL_VALUES | {True, False, 0,
 class _NormalizationError(ValueError):
     """Normalization error type."""
 
-    def __init__(self, signal: 'Signal', value: typing.Any):  # Prevent using postponed evaluation of annotations
+    def __init__(self, signal: Signal, value: typing.Any):
         super(_NormalizationError, self).__init__(
             f'Invalid value "{value}" for signal type {signal.type.__name__}'
             f'{"" if signal.size is None else f" with size {signal.size}"}'
@@ -62,7 +64,7 @@ class Signal(abc.ABC):
     __name: str
     __type: _ST_T
     __size: _SS_T
-    __normalize: typing.Callable[['Signal', typing.Any], _SV_T]  # Prevent using postponed evaluation of annotations
+    __normalize: typing.Callable[[typing.Any], _SV_T]
 
     _SIGNAL_TYPES: typing.ClassVar[typing.FrozenSet[_ST_T]] = frozenset([bool, int, float, str, object])
     """Valid signal types."""
@@ -97,7 +99,7 @@ class Signal(abc.ABC):
             str: self._normalize_str,
             object: self._normalize_object,
         }
-        self.__normalize = normalize_fn[type_]  # type: ignore[assignment]
+        self.__normalize = normalize_fn[type_]
 
     @property
     def scope(self) -> DaxSimDevice:
@@ -392,14 +394,14 @@ class NullSignal(ConstantSignal):
     def __init__(self, scope: DaxSimDevice, name: str, type_: _ST_T, size: _SS_T, *,
                  init: typing.Optional[_SV_T], update_horizon_fn: typing.Callable[[_T_T], None]):
         assert callable(update_horizon_fn)
-        self._update_horizon = update_horizon_fn  # type: ignore[misc,assignment]
+        self._update_horizon = update_horizon_fn
         super(NullSignal, self).__init__(scope, name, type_, size, init=init)
         if init is not None:
             self.push(init, time=np.int64(0))
 
     def push(self, value: typing.Any, *,
              time: typing.Optional[_T_T] = None, offset: _O_T = 0) -> None:
-        self._update_horizon(_get_timestamp(time, offset))  # type: ignore[misc,call-arg]
+        self._update_horizon(_get_timestamp(time, offset))
         super(NullSignal, self).push(value, time=time, offset=offset)
 
 

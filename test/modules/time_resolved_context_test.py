@@ -15,7 +15,7 @@ class _TestSystem(DaxSystem):
     CORE_LOG_KEY = None
     DAX_INFLUX_DB_KEY = None
 
-    def build(self, default_dataset_key=None) -> None:  # type: ignore[override]
+    def build(self, default_dataset_key=None) -> None:
         super(_TestSystem, self).build()
         self.time_resolved_context = TimeResolvedContext(self, 'context', default_dataset_key=default_dataset_key)
 

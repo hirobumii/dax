@@ -12,7 +12,7 @@ from numpy import int32, int64
 from artiq.coredevice.edge_counter import CounterOverflow
 
 from artiq.language.core import kernel, delay_mu, now_mu, at_mu
-from artiq.language.types import TBool, TInt32, TInt64, TTuple
+from artiq.language.types import TNone, TBool, TInt32, TInt64, TTuple
 
 from dax.sim.device import DaxSimDevice
 from dax.sim.signal import get_signal_manager, Signal
@@ -86,8 +86,7 @@ class EdgeCounter(DaxSimDevice):
         # Clear buffers
         self._count_buffer.clear()
 
-    def _simulate_input_signal(self, duration, edge_type
-                               ):  # type: (typing.Union[int, int32, int64], _EdgeType) -> None
+    def _simulate_input_signal(self, duration: typing.Union[int, int32, int64], edge_type: _EdgeType) -> TNone:
         """Simulate input signal for a given duration."""
 
         # Obtain current input configuration

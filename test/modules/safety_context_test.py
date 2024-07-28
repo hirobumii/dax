@@ -75,7 +75,7 @@ class _ReentrantTestSystem(_TestSystem):
     EXIT_ERROR = True
     RPC = False
 
-    def build(self) -> None:  # type: ignore[override]
+    def build(self) -> None:
         super(_ReentrantTestSystem, self).build()
         self.context = self._init_context(enter_cb=self.enter, exit_cb=self.exit,
                                           exit_error=self.EXIT_ERROR, rpc_=self.RPC)

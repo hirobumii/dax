@@ -21,7 +21,7 @@ import networkx as nx
 from artiq.language.scan import *
 from artiq.language.types import TBool
 from artiq.experiment import TerminationRequested, NumberValue
-import artiq.frontend.artiq_run  # type: ignore[import]
+import artiq.frontend.artiq_run
 from sipyco.sync_struct import Subscriber
 
 from dax.base.scheduler import *
@@ -173,7 +173,7 @@ class _JobA(_Job):
 
 class _Scheduler(DaxScheduler):
     NAME = 'test_scheduler'
-    NODES = []  # type: ignore[var-annotated]
+    NODES = []
 
     def __init__(self, *args, **kwargs):
         # Mock data store
@@ -1291,7 +1291,7 @@ class LazySchedulerTestCase(unittest.TestCase):
                     ROOT_NODES = {T0}
 
                     # noinspection PyMethodParameters
-                    def wave(self_, *, root_nodes, **kwargs) -> None:  # type: ignore[override]
+                    def wave(self_, *, root_nodes, **kwargs) -> None:
                         if s._node_name_map[T0.get_name()] in root_nodes:
                             self.assertLess(self_.testing_num_waves, 1)
                         else:
@@ -2017,7 +2017,7 @@ class OptimusCalibrationTestCase(unittest.TestCase):
         ''')
 
     @staticmethod
-    def _random_dag(num_nodes: int, p: float, rng: np.random.Generator) -> nx.DiGraph:  # type: ignore[name-defined]
+    def _random_dag(num_nodes: int, p: float, rng: np.random.Generator) -> nx.DiGraph:
         # method 1 from https://doi.org/10.1016/0167-6377(86)90066-0
         # no point in finding transitive closure since we want transitive reduction anyway
         assert isinstance(num_nodes, int) and num_nodes > 0
@@ -2025,9 +2025,9 @@ class OptimusCalibrationTestCase(unittest.TestCase):
         adj = np.zeros((num_nodes, num_nodes))
         for i in range(num_nodes):
             for j in range(i + 1, num_nodes):
-                adj[i, j] = rng.choice([1, 0], p=[p, 1 - p])  # type: ignore[index]
+                adj[i, j] = rng.choice([1, 0], p=[p, 1 - p])
         # redundant since scheduler also calls this, but need to make sure we're working with the exact same graph
-        g: nx.DiGraph = nx.convert_matrix.from_numpy_array(adj, create_using=nx.DiGraph)  # type: ignore[attr-defined]
+        g: nx.DiGraph = nx.convert_matrix.from_numpy_array(adj, create_using=nx.DiGraph)
         g = nx.algorithms.transitive_reduction(g)
         if not nx.algorithms.is_directed_acyclic_graph(g):  # don't think this should happen, but can't hurt to check
             raise Exception('Non-DAG graph created')

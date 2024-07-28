@@ -13,9 +13,9 @@ import artiq.language.core
 import artiq.language.environment
 import artiq.language.scan
 import artiq.master.worker_db
-import artiq.master.worker_impl
+import artiq.master.worker_impl  # type: ignore[import-untyped]
 import artiq.master.databases
-import artiq.frontend.artiq_run  # type: ignore[import]
+import artiq.frontend.artiq_run  # type: ignore[import-untyped]
 
 from dax import __version__ as _dax_version
 from dax.util.artiq_version import ARTIQ_MAJOR_VERSION

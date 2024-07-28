@@ -46,8 +46,7 @@ class BaseReentrantSafetyContext(dax.base.system.DaxHasSystem):
     _safety_context_rpc: bool
     _safety_context_entries: np.int32
 
-    def build(self, *, enter_cb: __CB_T, exit_cb: __CB_T,  # type: ignore[override]
-              exit_error: bool = False, rpc_: bool = False) -> None:
+    def build(self, *, enter_cb: __CB_T, exit_cb: __CB_T, exit_error: bool = False, rpc_: bool = False) -> None:
         """Build the base safety context.
 
         :param enter_cb: The callback function for entering the context
@@ -66,8 +65,8 @@ class BaseReentrantSafetyContext(dax.base.system.DaxHasSystem):
         self.update_kernel_invariants('EXCEPTION_TYPE')
 
         # Store references to the callback functions
-        self._safety_context_enter_cb = enter_cb  # type: ignore[misc,assignment]
-        self._safety_context_exit_cb = exit_cb  # type: ignore[misc,assignment]
+        self._safety_context_enter_cb = enter_cb
+        self._safety_context_exit_cb = exit_cb
         self.update_kernel_invariants('_safety_context_enter_cb', '_safety_context_exit_cb')
 
         # Store exit error flag and custom error message
@@ -115,7 +114,7 @@ class BaseReentrantSafetyContext(dax.base.system.DaxHasSystem):
         """Handle context enter (portable)."""
         if self._safety_context_entries == 0:
             # Call enter callback function
-            self._safety_context_enter_cb()  # type: ignore[misc]
+            self._safety_context_enter_cb()
 
         # Increment in context counter after enter callback was successfully executed
         self._safety_context_entries += 1
@@ -157,7 +156,7 @@ class BaseReentrantSafetyContext(dax.base.system.DaxHasSystem):
 
             if self._safety_context_entries == 0:
                 # Call exit callback function
-                self._safety_context_exit_cb()  # type: ignore[misc]
+                self._safety_context_exit_cb()
 
     @rpc(flags={'async'})
     def _safety_context_exit_rpc(self):  # type: () -> None
@@ -209,7 +208,7 @@ class BaseNonReentrantSafetyContext(BaseReentrantSafetyContext):
     :attr:`BaseReentrantSafetyContext.EXCEPTION_TYPE` can be overridden if desired.
     """
 
-    def build(self, **kwargs: typing.Any) -> None:  # type: ignore[override]
+    def build(self, **kwargs: typing.Any) -> None:
         """Build the safety context module."""
 
         # Call super
@@ -222,7 +221,7 @@ class BaseNonReentrantSafetyContext(BaseReentrantSafetyContext):
 
         if self._safety_context_entries == 0:
             # Call enter callback function
-            self._safety_context_enter_cb()  # type: ignore[misc]
+            self._safety_context_enter_cb()
         else:
             # Prevent nested context
             raise self.EXCEPTION_TYPE('Safety context is non-reentrant')

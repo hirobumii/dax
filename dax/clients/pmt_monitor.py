@@ -47,7 +47,7 @@ class _PmtMonitorBase(DaxClient, Experiment, abc.ABC):
     DAX_INIT = False
     """Disable DAX init."""
 
-    def build(self) -> None:  # type: ignore[override]
+    def build(self) -> None:
         assert isinstance(self.APPLET_GROUP, str), 'Applet group must be of type str'
         assert isinstance(self.DEFAULT_DATASET, str), 'Default dataset must be of type str'
         assert isinstance(self.DEFAULT_BUFFER_SIZE, int), 'Default buffer size must be of type int'
@@ -279,7 +279,7 @@ class _PmtMonitorBase(DaxClient, Experiment, abc.ABC):
         :return: A list with :class:`EdgeCounter` objects
         """
         # Obtain the detection interface
-        detection = self.registry.find_interface(DetectionInterface)  # type: ignore[misc]
+        detection = self.registry.find_interface(DetectionInterface)  # type: ignore[type-abstract]
         # Return its PMT array
         return detection.get_pmt_array()
 

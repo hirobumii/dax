@@ -6,7 +6,7 @@ import time
 from dax.experiment import *
 from dax.util.units import freq_to_str, time_to_str
 
-import artiq.coredevice.ad9910
+import artiq.coredevice.ad9910  # type: ignore[import-untyped]
 
 __all__ = ['TrapRfModule']
 
@@ -74,7 +74,8 @@ class TrapRfModule(DaxModule):
     _ramp_compression: bool
     _max_amp: float
 
-    def build(self, *, key: str,  # type: ignore[override]
+    def build(self, *,
+              key: str,
               default_resonance_freq: float,
               default_resonance_diff: float,
               default_ramp_slope: float = 1.0 * dB,
@@ -307,14 +308,14 @@ class TrapRfModule(DaxModule):
         self.ramp(amp)
 
     @host_only
-    def safety_ramp_down(self):
+    def safety_ramp_down(self) -> None:
         """Ramp down trap RF based on last cached amplitude, **should only be used in case of problems**.
 
         This function has limited checks and configuration to allow ramping down in a wide set of scenarios.
         """
 
         # Get last ASF from cache
-        last_asf = self.core_cache.get(self._cache_last_asf_key)
+        last_asf: typing.List[int] = self.core_cache.get(self._cache_last_asf_key)
 
         # Check if the system was just booted
         boot: bool = len(last_asf) == 0

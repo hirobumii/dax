@@ -41,7 +41,7 @@ class _DmaTestSystem(DaxSystem):
     CORE_LOG_KEY = None
     DAX_INFLUX_DB_KEY = None
 
-    def build(self, **kwargs) -> None:  # type: ignore[override]
+    def build(self, **kwargs) -> None:
         with temp_dir():
             super(_DmaTestSystem, self).build()
             with open("test_map.csv", "w") as f:
@@ -62,7 +62,7 @@ class _TestSystem(DaxSystem):
     CORE_LOG_KEY = None
     DAX_INFLUX_DB_KEY = None
 
-    def build(self, **kwargs) -> None:  # type: ignore[override]
+    def build(self, **kwargs) -> None:
         with temp_dir():
             super(_TestSystem, self).build()
             with open("test_map.csv", "w") as f:

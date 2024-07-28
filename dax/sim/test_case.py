@@ -235,7 +235,7 @@ class PeekTestCase(unittest.TestCase):
             self.fail(msg=msg)
         else:
             # Assert if values are almost equal
-            self.assertAlmostEqual(value, peek, msg=msg, places=places, delta=delta)
+            self.assertAlmostEqual(value, peek, msg=msg, places=places, delta=delta)  # type: ignore[arg-type]
 
     def push(self, scope: typing.Any, name: str, value: typing.Any) -> None:
         """Push a signal at the current time.

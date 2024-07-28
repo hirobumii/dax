@@ -2,6 +2,8 @@
 # mypy: disallow_incomplete_defs = False
 # mypy: check_untyped_defs = False
 
+from __future__ import annotations
+
 from typing import List
 from numpy import int32, int64
 
@@ -17,6 +19,8 @@ from dax.sim.signal import get_signal_manager
 
 
 class Phaser(DaxSimDevice):
+
+    channel: List[PhaserChannel]
 
     # noinspection PyUnusedLocal
     def __init__(self, dmgr, channel_base, miso_delay=1, tune_fifo_offset=True,
@@ -40,7 +44,7 @@ class Phaser(DaxSimDevice):
         self.sync_dly = sync_dly
         self.dac_mmap = DAC34H84(dac).get_mmap()
         self.is_baseband = is_baseband
-        self.channel: List[PhaserChannel] = [
+        self.channel = [
             PhaserChannel(self, ch, trf)
             for ch, trf in enumerate([trf0, trf1])
         ]

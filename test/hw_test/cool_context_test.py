@@ -12,7 +12,7 @@ import test.hw_test
 
 class _MockDetectionModule(DaxModule, DetectionInterface):
 
-    def build(self, state_detection_threshold: int, num_channels: int):  # type: ignore[override]
+    def build(self, state_detection_threshold: int, num_channels: int):
         self.state_detection_threshold = state_detection_threshold
         self.num_channels = num_channels
 
@@ -40,7 +40,7 @@ class _CoolContextCounterTestSystem(DaxSystem):
 
     NUM_CHANNELS = 5
 
-    def build(self, state_detection_threshold=2, auto_reset=True, **kwargs) -> None:  # type: ignore[override]
+    def build(self, state_detection_threshold=2, auto_reset=True, **kwargs) -> None:
         super().build()
         self.detection = _MockDetectionModule(self, 'detection',
                                               state_detection_threshold=state_detection_threshold,

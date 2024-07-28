@@ -42,13 +42,13 @@ class _MockServo1(DaxServo, _MockSystem):
     def host_setup(self) -> None:
         self.counter['host_setup'] += 1
 
-    def device_setup(self):  # type: () -> None
+    def device_setup(self):
         self.counter['device_setup'] += 1
 
-    def run_point(self, point, index):  # type: (typing.Any, typing.Any) -> None
+    def run_point(self, point, index):
         self.counter['run_point'] += 1
 
-    def device_cleanup(self):  # type: () -> None
+    def device_cleanup(self):
         self.counter['device_cleanup'] += 1
 
     def host_cleanup(self) -> None:
@@ -73,7 +73,7 @@ class _MockServoEmpty(_MockServo1):
         # Counter
         self.counter: typing.Counter[str] = collections.Counter()
 
-    def run_point(self, point, index):  # type: (typing.Any, typing.Any) -> None
+    def run_point(self, point, index):
         raise NotImplementedError('The run_point() function should not have been reached')
 
 
@@ -87,7 +87,7 @@ class _MockServo2(_MockServo1):
     def _add_servo(self):
         self.add_servo_argument('bar', 'bar', NumberValue(default=self.BAR))
 
-    def run_point(self, point, index):  # type: (typing.Any, typing.Any) -> None
+    def run_point(self, point, index):
         super(_MockServo2, self).run_point(point, index)
         point.foo += 1
         point.bar += 1
@@ -97,7 +97,7 @@ class _MockServoTerminate(_MockServo1):
     SERVO_ITERATIONS_DEFAULT = 100
     TERMINATE = 5
 
-    def run_point(self, point, index):  # type: (typing.Any, typing.Any) -> None
+    def run_point(self, point, index):
         if self.counter['run_point'] == self.TERMINATE:
             raise TerminationRequested
         self.counter['run_point'] += 1
@@ -107,7 +107,7 @@ class _MockServoStop(_MockServo1):
     SERVO_ITERATIONS_DEFAULT = 100
     STOP = 5
 
-    def run_point(self, point, index):  # type: (typing.Any, typing.Any) -> None
+    def run_point(self, point, index):
         if self.counter['run_point'] == self.STOP:
             self.stop_servo()
         self.counter['run_point'] += 1
@@ -117,7 +117,7 @@ class _MockServoInfinite(_MockServo1):
     SERVO_ITERATIONS_DEFAULT = 0
     STOP = 100
 
-    def run_point(self, point, index):  # type: (typing.Any, typing.Any) -> None
+    def run_point(self, point, index):
         if self.counter['run_point'] == self.STOP:
             self.stop_servo()
         self.counter['run_point'] += 1
@@ -129,7 +129,7 @@ class _MockServo2ValueCheck(_MockServo2):
     def build_can(self):
         super(_MockServo2ValueCheck, self).build_servo()
 
-    def run_point(self, point, index):  # type: (typing.Any, typing.Any) -> None
+    def run_point(self, point, index):
         super(_MockServo2ValueCheck, self).run_point(point, index)
 
         _index = self.counter['run_point'] - 1,

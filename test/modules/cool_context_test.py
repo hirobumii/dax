@@ -23,7 +23,7 @@ class _CoolContextSystem(DaxSystem):
     CONTEXT_CLS = CoolContext
     NUM_CHANNELS = 5
 
-    def build(self, state_detection_threshold=2, **kwargs) -> None:  # type: ignore[override]
+    def build(self, state_detection_threshold=2, **kwargs) -> None:
         super().build()
         self.detection = _MockDetectionModule(self, 'detection',
                                               state_detection_threshold=state_detection_threshold,
@@ -250,7 +250,7 @@ class CoolContextTestCase(unittest.TestCase):
 
 class _MockDetectionModule(DaxModule, DetectionInterface):
 
-    def build(self, state_detection_threshold: int, num_channels: int):  # type: ignore[override]
+    def build(self, state_detection_threshold: int, num_channels: int):
         self.state_detection_threshold = state_detection_threshold
         self.num_channels = num_channels
 
@@ -273,7 +273,7 @@ class _MockDetectionModule(DaxModule, DetectionInterface):
 class _CoolContextCounterSystem(_CoolContextSystem):
     CONTEXT_CLS = CoolContextCounter
 
-    def build(self, auto_reset=True, **kwargs) -> None:  # type: ignore[override]
+    def build(self, auto_reset=True, **kwargs) -> None:
         super().build(auto_reset=auto_reset, **kwargs)
 
 

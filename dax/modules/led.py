@@ -14,7 +14,7 @@ class LedModule(DaxModule):
     _init_kernel: bool
     led: typing.List[artiq.coredevice.ttl.TTLOut]
 
-    def build(self, *leds: str, init_kernel: bool = False) -> None:  # type: ignore[override]
+    def build(self, *leds: str, init_kernel: bool = False) -> None:
         """Build the LED module.
 
         :param leds: Keys of the LED devices to use in order from least to most significant

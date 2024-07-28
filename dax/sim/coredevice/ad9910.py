@@ -11,7 +11,7 @@ from numpy import int32, int64
 from artiq.language.core import kernel, delay, portable, now_mu, at_mu, delay_mu
 from artiq.language.units import us, ms
 from artiq.language.types import TBool, TInt32, TInt64, TFloat, TList, TTuple
-from artiq.coredevice.ad9910 import (
+from artiq.coredevice.ad9910 import (  # type: ignore[import-untyped]
     PHASE_MODE_CONTINUOUS, PHASE_MODE_ABSOLUTE, PHASE_MODE_TRACKING,
     RAM_DEST_FTW, RAM_DEST_POW, RAM_DEST_ASF, RAM_DEST_POWASF,
     urukul_sta_pll_lock
@@ -101,6 +101,9 @@ class SyncDataEeprom:
 class AD9910(DaxSimDevice):
 
     cpld: CPLD
+    ftw_per_hz: float
+    sysclk_per_mu: int
+    sysclk: float
     _profile: int
     _reg: _AD9910Registers
 
@@ -141,7 +144,7 @@ class AD9910(DaxSimDevice):
         else:
             sysclk = clk
         assert sysclk <= 1e9
-        self.ftw_per_hz: float = (1 << 32) / sysclk
+        self.ftw_per_hz = (1 << 32) / sysclk
         self.sysclk_per_mu = int(round(float(sysclk * self.core.ref_period)))
         self.sysclk = sysclk
 

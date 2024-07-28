@@ -23,7 +23,7 @@ class _MockSystem(DaxSystem):
 class _MockControlFlowReference(DaxControlFlow, _MockSystem):
     NUM_ITERATIONS = 10 if CI_ENABLED else 2
 
-    def build(self) -> None:  # type: ignore[override]
+    def build(self) -> None:
         self.counter: typing.Counter[str] = collections.Counter()
         self.__iterations = 0
         super(_MockControlFlowReference, self).build()

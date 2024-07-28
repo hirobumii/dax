@@ -5,7 +5,7 @@ import logging
 import numpy as np
 
 from artiq.language.core import kernel, portable, rpc, at_mu, now_mu, delay_mu, sequential, set_time_manager
-from artiq.language.types import TInt64
+from artiq.language.types import TNone, TInt64
 import artiq.coredevice.core
 
 from dax.util.artiq_version import ARTIQ_MAJOR_VERSION
@@ -322,7 +322,7 @@ class Core(BaseCore):
             return super(Core, self).compile(function, args, kwargs, *args_, **kwargs_)
 
     @kernel
-    def get_rtio_counter_mu(self):  # type: () -> np.int64
+    def get_rtio_counter_mu(self) -> TInt64:
         # RTIO counter value is estimated by the horizon
         return self._get_rtio_counter_mu()
 
@@ -334,9 +334,8 @@ class Core(BaseCore):
     def reset(self):  # type: () -> None
         self._reset()
 
-    # noinspection PyTypeHints
     @rpc
-    def _reset(self, *, push_start=True, push_end=True):  # type: (bool, bool) -> None
+    def _reset(self, *, push_start: bool = True, push_end: bool = True) -> TNone:
         # Set timeline cursor to the time horizon
         at_mu(self._signal_manager.horizon())
 

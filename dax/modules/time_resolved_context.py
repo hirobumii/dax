@@ -128,7 +128,7 @@ class TimeResolvedContext(DaxModule):
     _plot_time_key: str
     _plot_group: str
 
-    def build(self, *,  # type: ignore[override]
+    def build(self, *,
               default_dataset_key: typing.Optional[str] = None,
               plot_base_key: str = 'dax',
               plot_group_base_key: typing.Optional[str] = None) -> None:

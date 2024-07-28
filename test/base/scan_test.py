@@ -47,13 +47,13 @@ class _MockScan1(DaxScan, _MockSystem):
     def _dax_control_flow_setup(self) -> None:
         self.counter['_dax_control_flow_setup'] += 1
 
-    def device_setup(self):  # type: () -> None
+    def device_setup(self):
         self.counter['device_setup'] += 1
 
-    def run_point(self, point, index):  # type: (typing.Any, typing.Any) -> None
+    def run_point(self, point, index):
         self.counter['run_point'] += 1
 
-    def device_cleanup(self):  # type: () -> None
+    def device_cleanup(self):
         self.counter['device_cleanup'] += 1
 
     def _dax_control_flow_cleanup(self) -> None:
@@ -81,7 +81,7 @@ class _MockScanEmpty(_MockScan1):
         # Counter
         self.counter: typing.Counter[str] = collections.Counter()
 
-    def run_point(self, point, index):  # type: (typing.Any, typing.Any) -> None
+    def run_point(self, point, index):
         raise NotImplementedError('The run_point() function should not have been reached')
 
 
@@ -123,7 +123,7 @@ class _MockScan2Iterator(_MockScan2):
 class _MockScanTerminate(_MockScan1):
     TERMINATE = 5
 
-    def run_point(self, point, index):  # type: (typing.Any, typing.Any) -> None
+    def run_point(self, point, index):
         if self.get_scan_index() == self.TERMINATE:
             raise TerminationRequested
         self.counter['run_point'] += 1
@@ -134,7 +134,7 @@ class _MockScanGetSetIndex(_MockScan1):
     SKIP_TO = 3
     STOP = 5
 
-    def run_point(self, point, index):  # type: (typing.Any, typing.Any) -> None
+    def run_point(self, point, index):
         scan_index = self.get_scan_index()
         if scan_index == self.SKIP_AT:
             self.set_scan_index(self.SKIP_TO)
@@ -150,7 +150,7 @@ class _MockScanCancelPoint(_MockScan1):
         self.cancel_count = 0
         return super().host_enter()
 
-    def run_point(self, point, index):  # type: (typing.Any, typing.Any) -> None
+    def run_point(self, point, index):
         assert self.get_scan_index() == 0, 'Test failed, scan index incremented'
         self.cancel_point()
 
@@ -164,7 +164,7 @@ class _MockScanCancelPoint(_MockScan1):
 class _MockScanStop(_MockScan1):
     STOP = 5
 
-    def run_point(self, point, index):  # type: (typing.Any, typing.Any) -> None
+    def run_point(self, point, index):
         if self.get_scan_index() == self.STOP:
             self.stop_scan()
         self.counter['run_point'] += 1
@@ -176,7 +176,7 @@ class _MockScanInfinite(_MockScan1):
 
     STOP = 100
 
-    def run_point(self, point, index):  # type: (typing.Any, typing.Any) -> None
+    def run_point(self, point, index):
         if self.counter['run_point'] == self.STOP:
             self.stop_scan()
         self.counter['run_point'] += 1
@@ -208,7 +208,7 @@ class _MockScanInfiniteNoArgument(_MockScanInfinite):
 
     STOP = 100
 
-    def run_point(self, point, index):  # type: (typing.Any, typing.Any) -> None
+    def run_point(self, point, index):
         if self.counter['run_point'] == self.STOP:
             self.stop_scan()
         self.counter['run_point'] += 1
@@ -225,7 +225,7 @@ class _IndexAttributeError(AttributeError):
 class _MockScanDisableIndexBad(_MockScan1):
     ENABLE_SCAN_INDEX = False
 
-    def run_point(self, point, index):  # type: (typing.Any, typing.Any) -> None
+    def run_point(self, point, index):
         assert point.foo is not None
         try:
             assert index.foo is not None  # Will raise AttributeError
@@ -251,7 +251,7 @@ class _MockScan2ValueCheck(_MockScan2):
             *[itertools.repeat(v, self.BAR) for v in range(self.FOO)])
         self.index_bar: typing.Iterator[typing.Any] = itertools.cycle(range(self.BAR))
 
-    def run_point(self, point, index):  # type: (typing.Any, typing.Any) -> None
+    def run_point(self, point, index):
         super(_MockScan2ValueCheck, self).run_point(point, index)
 
         # Check values of points

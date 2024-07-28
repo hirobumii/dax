@@ -79,7 +79,7 @@ class _PygstiSingleQubitClientBase(DaxClient, Experiment):
     _PROTOCOL_TYPES: typing.ClassVar[typing.List[str]]
     """The available protocol types."""
 
-    def build(self) -> None:  # type: ignore[override]
+    def build(self) -> None:
         assert isinstance(self.MAX_CIRCUIT_DEPTH, int), 'Max circuit depth must be of type int'
         assert self.MAX_CIRCUIT_DEPTH > 1, 'Max circuit depth must be greater than one'
         assert isinstance(self.DEFAULT_PARTITION_SIZE, int), 'Default partition size must be of type int'
@@ -95,10 +95,10 @@ class _PygstiSingleQubitClientBase(DaxClient, Experiment):
         assert not is_kernel(self.host_cleanup), 'host_cleanup() can not be a kernel function'
 
         # Search for interfaces
-        self._operation_interfaces = self.registry.search_interfaces(OperationInterface)  # type: ignore[misc]
+        self._operation_interfaces = self.registry.search_interfaces(OperationInterface)  # type: ignore[type-abstract]
         if not self._operation_interfaces:
             raise LookupError('No operation interfaces were found')
-        self._data_contexts = self.registry.search_interfaces(DataContextInterface)  # type: ignore[misc]
+        self._data_contexts = self.registry.search_interfaces(DataContextInterface)  # type: ignore[type-abstract]
         if not self._data_contexts:
             raise LookupError('No histogram/data contexts were found')
 

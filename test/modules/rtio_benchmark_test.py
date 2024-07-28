@@ -12,7 +12,7 @@ class _TestSystem(DaxSystem):
     CORE_LOG_KEY = None
     DAX_INFLUX_DB_KEY = None
 
-    def build(self, **kwargs) -> None:  # type: ignore[override]
+    def build(self, **kwargs) -> None:
         super(_TestSystem, self).build()
         self.rtio = RtioBenchmarkModule(self, 'rtio', ttl_out='ttl_out', **kwargs)
 
@@ -23,7 +23,7 @@ class _LoopTestSystem(DaxSystem):
     CORE_LOG_KEY = None
     DAX_INFLUX_DB_KEY = None
 
-    def build(self, **kwargs) -> None:  # type: ignore[override]
+    def build(self, **kwargs) -> None:
         super(_LoopTestSystem, self).build()
         self.rtio = RtioLoopBenchmarkModule(self, 'rtio', ttl_out='ttl_out', ttl_in='ttl_in', **kwargs)
 

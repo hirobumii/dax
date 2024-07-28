@@ -104,7 +104,7 @@ class BuildClientTestCase(unittest.TestCase):
         for client_type, kwargs, prepare in self._CLIENTS:
             with self.subTest(client_type=client_type.__name__):
                 # noinspection PyTypeChecker
-                class _InstantiatedClient(client_type(_TestSystem)):  # type: ignore[misc]
+                class _InstantiatedClient(client_type(_TestSystem)):
                     pass
 
                 with _get_managers(**kwargs) as managers:
@@ -130,7 +130,7 @@ class BuildClientTestCase(unittest.TestCase):
         for client_type, kwargs in self._CUSTOM_CLIENTS:
             with self.subTest(client_type=client_type.__name__):
                 # noinspection PyTypeChecker
-                class _InstantiatedClient(client_type(_TestSystem)):  # type: ignore[misc]
+                class _InstantiatedClient(client_type(_TestSystem)):
                     pass
 
                 with _get_managers(**kwargs) as managers:

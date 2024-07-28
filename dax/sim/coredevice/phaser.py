@@ -37,7 +37,7 @@ class Phaser(DaxSimDevice):
         self.miso_delay = miso_delay
         assert self.core.ref_period == 1 * ns
         self.t_frame = 10 * 8 * 4
-        if ARTIQ_MAJOR_VERSION >= 7:  # pragma: nocover
+        if ARTIQ_MAJOR_VERSION >= 7:
             self.frame_tstamp = int64(0)
         self.clk_sel = clk_sel
         self.tune_fifo_offset = tune_fifo_offset
@@ -96,7 +96,7 @@ class Phaser(DaxSimDevice):
         #     raise ValueError("large number of frame CRC errors")
         delay(.1 * ms)  # slack
 
-        if ARTIQ_MAJOR_VERSION >= 7:  # pragma: nocover
+        if ARTIQ_MAJOR_VERSION >= 7:
             # determine the origin for frame-aligned timestamps
             self.measure_frame_timestamp()
             if self.frame_tstamp < 0:
@@ -141,7 +141,7 @@ class Phaser(DaxSimDevice):
             self._dac_write_delay()
             delay(40 * us)
 
-        if ARTIQ_MAJOR_VERSION >= 7:  # pragma: nocover
+        if ARTIQ_MAJOR_VERSION >= 7:
             self.dac_sync()
             delay(40 * us)
 
@@ -199,13 +199,13 @@ class Phaser(DaxSimDevice):
         # self.dac_write(self.dac_mmap[2] >> 16, self.dac_mmap[2] | (1 << 4))
         self._dac_write_delay()
         delay(40 * us)
-        if ARTIQ_MAJOR_VERSION >= 7:  # pragma: nocover
+        if ARTIQ_MAJOR_VERSION >= 7:
             self.dac_sync()
             delay(100 * us)
         # self.dac_write(self.dac_mmap[2] >> 16, self.dac_mmap[2])
         self._dac_write_delay()
         delay(40 * us)
-        if ARTIQ_MAJOR_VERSION >= 7:  # pragma: nocover
+        if ARTIQ_MAJOR_VERSION >= 7:
             self.dac_sync()
             delay(100 * us)
 
@@ -337,7 +337,7 @@ class Phaser(DaxSimDevice):
     def get_crc_err(self):
         raise NotImplementedError
 
-    if ARTIQ_MAJOR_VERSION >= 7:  # pragma: nocover
+    if ARTIQ_MAJOR_VERSION >= 7:
         @kernel
         def measure_frame_timestamp(self):
             # todo: basically assumes zero latency, not sure if that's okay.
@@ -402,7 +402,7 @@ class Phaser(DaxSimDevice):
         self._dac_read_delay()  # type: ignore
         return int32(30)  # 30 degrees C seems reasonable?
 
-    if ARTIQ_MAJOR_VERSION >= 7:  # pragma: nocover
+    if ARTIQ_MAJOR_VERSION >= 7:
         @kernel
         def dac_sync(self):
             # just mimic the delay
@@ -570,7 +570,7 @@ class PhaserChannel:
     def trf_read(self, addr, cnt_mux_sel=0) -> TInt32:
         raise NotImplementedError
 
-    if ARTIQ_MAJOR_VERSION >= 7:  # pragma: nocover
+    if ARTIQ_MAJOR_VERSION >= 7:
         @kernel
         def cal_trf_vco(self):
             raise NotImplementedError

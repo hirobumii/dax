@@ -125,8 +125,8 @@ class NullSignalManagerTestCase(unittest.TestCase):
             self.sys.ttl1._state: [0.0, 1.0],  # bool, side effect of Python hash()
             self.sys.ec._count: [0, 1, 'x', 'X', 'z', 'Z', True, False, 99, -34, np.int32(655), np.int64(7)],  # int
             self.sys.ad9912._freq: [1.7, -8.2, 7.7, np.float64(300), np.float64(200)],  # float
-            self.sys.core_dma._dma_record: ['foo', 'bar', ''],  # str
-            self.sys.core_dma._dma_play: [True],  # object
+            self.sys.core_dma.recorder._dma_record: ['foo', 'bar', ''],  # str
+            self.sys.core_dma.recorder._dma_play: [True],  # object
         }
 
         for signal, values in test_data.items():
@@ -170,8 +170,8 @@ class NullSignalManagerTestCase(unittest.TestCase):
             self.sys.ttl0._state: ['foo', '00', np.int32(9), np.int64(-1), 0.4, None, '0', '1'],  # bool
             self.sys.ec._count: ['foo', 0.3, object, complex(6, 7), None, '0', '1'],  # int
             self.sys.ad9912._freq: [True, 1, object, complex(6, 7), None, '1'],  # float
-            self.sys.core_dma._dma_record: [True, 1, object, complex(6, 7), 1.1, None],  # str
-            self.sys.core_dma._dma_play: [3, 4.4, 'a', object, None],  # object
+            self.sys.core_dma.recorder._dma_record: [True, 1, object, complex(6, 7), 1.1, None],  # str
+            self.sys.core_dma.recorder._dma_play: [3, 4.4, 'a', object, None],  # object
         }
 
         for signal, values in test_data.items():
@@ -490,8 +490,8 @@ class PeekSignalManagerTestCase(NullSignalManagerTestCase):
             self.sys.ttl0._state: [0, 1, 'x', 'X', 'z', 'Z', True, False, np.int32(0), np.int64(1)],  # bool
             self.sys.ec._count: [0, 1, 'x', 'X', 'z', 'Z', True, False, 99, -34, np.int32(655), np.int64(7)],  # int
             self.sys.ad9912._freq: [1.7, -8.2, 7.7, np.float64(300), np.float64(200)],  # float
-            self.sys.core_dma._dma_record: ['foo', 'bar', ''],  # str
-            self.sys.core_dma._dma_play: [True],  # object
+            self.sys.core_dma.recorder._dma_record: ['foo', 'bar', ''],  # str
+            self.sys.core_dma.recorder._dma_play: [True],  # object
         }
         delay_t = 100
 

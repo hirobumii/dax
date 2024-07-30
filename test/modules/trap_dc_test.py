@@ -191,7 +191,7 @@ class TrapDcTestCase(dax.sim.test_case.PeekTestCase):
                 with parallel:
                     self.env.trap_dc.shuttle_dma_handle(handle)
                     self.assertEqual(
-                        self.env.core_dma._dma_play_name.pull(), "TestName")
+                        self.env.core_dma.recorder._dma_play_name.pull(), "TestName")
 
     @patch.object(BaseReader, '_read_channel_map')
     def test_set_line(self, _):
@@ -587,10 +587,10 @@ class TrapDcTestCase(dax.sim.test_case.PeekTestCase):
                     'system.trap_dc.s4': ('abc101112', 4.0)}
         mock_solution_dict.return_value = dma_dict
 
-        self.env.core_dma._dma_traces = {'system.trap_dc.s2': None,
-                                         'system.trap_dc.s3': None,
-                                         'system.trap_dc.s4': None,
-                                         'system.trap_dc.s5': None}
+        self.env.core_dma.recorder._dma_traces = {'system.trap_dc.s2': None,
+                                                  'system.trap_dc.s3': None,
+                                                  'system.trap_dc.s4': None,
+                                                  'system.trap_dc.s5': None}
         mock_cache_get.return_value = [1]
 
         mock_names.return_value = ['s1', 's2', 's3', 's4']
@@ -615,11 +615,11 @@ class TrapDcTestCase(dax.sim.test_case.PeekTestCase):
         self.assertTrue('system.trap_dc.s3' in keys)
         self.assertTrue('system.trap_dc.s4' in keys)
 
-        self.assertTrue('system.trap_dc.s1' in self.env.core_dma._dma_traces)
-        self.assertTrue('system.trap_dc.s2' in self.env.core_dma._dma_traces)
-        self.assertTrue('system.trap_dc.s3' in self.env.core_dma._dma_traces)
-        self.assertTrue('system.trap_dc.s4' in self.env.core_dma._dma_traces)
-        self.assertTrue('system.trap_dc.s5' not in self.env.core_dma._dma_traces)
+        self.assertTrue('system.trap_dc.s1' in self.env.core_dma.recorder._dma_traces)
+        self.assertTrue('system.trap_dc.s2' in self.env.core_dma.recorder._dma_traces)
+        self.assertTrue('system.trap_dc.s3' in self.env.core_dma.recorder._dma_traces)
+        self.assertTrue('system.trap_dc.s4' in self.env.core_dma.recorder._dma_traces)
+        self.assertTrue('system.trap_dc.s5' not in self.env.core_dma.recorder._dma_traces)
 
         cfg.post_init()
         self.assertDictEqual(cfg.get_dataset_sys("dma_dict"), dma_dict)
@@ -653,11 +653,11 @@ class TrapDcTestCase(dax.sim.test_case.PeekTestCase):
         self.assertTrue('system.trap_dc.s3' in keys)
         self.assertTrue('system.trap_dc.s4' in keys)
 
-        self.assertTrue('system.trap_dc.s1' in self.env.core_dma._dma_traces)
-        self.assertTrue('system.trap_dc.s2' in self.env.core_dma._dma_traces)
-        self.assertTrue('system.trap_dc.s3' in self.env.core_dma._dma_traces)
-        self.assertTrue('system.trap_dc.s4' in self.env.core_dma._dma_traces)
-        self.assertTrue('system.trap_dc.s5' not in self.env.core_dma._dma_traces)
+        self.assertTrue('system.trap_dc.s1' in self.env.core_dma.recorder._dma_traces)
+        self.assertTrue('system.trap_dc.s2' in self.env.core_dma.recorder._dma_traces)
+        self.assertTrue('system.trap_dc.s3' in self.env.core_dma.recorder._dma_traces)
+        self.assertTrue('system.trap_dc.s4' in self.env.core_dma.recorder._dma_traces)
+        self.assertTrue('system.trap_dc.s5' not in self.env.core_dma.recorder._dma_traces)
 
     def test_reader_line_to_mu(self):
         self.env.trap_dc.init()

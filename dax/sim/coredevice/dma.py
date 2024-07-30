@@ -1,175 +1,186 @@
+import dataclasses
 import typing
 import numpy as np
 
 from artiq.coredevice.exceptions import DMAError
 
 from artiq.language.core import *
+from artiq.language.types import *
 from artiq.language.units import *
 
 from dax.sim.device import DaxSimDevice
 from dax.sim.signal import get_signal_manager, Signal
 
 
-class _DMARecordContext:
-    """DMA recording class, which is used as a context handler."""
+@dataclasses.dataclass(frozen=True)
+class _DMATrace:
+    """Dataclass for storing properties of a DMA trace."""
+    name: str
+    epoch: int
+    duration: np.int64
 
-    _core: typing.Any
-    _name: str
-    _record_signal: Signal
-    _duration: np.int64
 
-    def __init__(self, core: typing.Any, name: str, record_signal: Signal):
-        assert isinstance(name, str)
+class DMARecordContextManager:
+    """DMA recording class, which is used as a context handler but also stores all trace and handle information."""
 
-        # Store attributes
-        self._core = core
-        self._name = name
+    core: typing.Any
+    name: str
+    epoch: int
+    saved_now_mu: np.int64
+    _dma_traces: typing.Dict[str, _DMATrace]
+    _dma_handles: typing.Dict[typing.Tuple[np.int32, np.int64, np.int32], str]
+    _dma_record: Signal
+    _dma_play: Signal
+    _dma_play_name: Signal
 
-        # Signals
-        self._record_signal = record_signal
+    def __init__(self, device: DaxSimDevice):
+        # Store core attribute
+        self.core = device.core
 
-        # Duration will be recorded using enter and exit
-        self._duration = np.int64(0)
+        # Initialize attributes
+        self.name = ""
+        self.epoch = 0
+        self.saved_now_mu = np.int64(0)
+        self._dma_traces = {}
+        self._dma_handles = {}
 
-    @property
-    def core(self) -> typing.Any:
-        return self._core
+        # Register signal using CoreDMA object
+        signal_manager = get_signal_manager()
+        self._dma_record = signal_manager.register(device, 'record', str)
+        self._dma_play = signal_manager.register(device, 'play', object)
+        self._dma_play_name = signal_manager.register(device, 'play_name', str)
 
-    @property
-    def name(self) -> str:
-        return self._name
-
-    @property
-    def duration(self) -> np.int64:
-        return self._duration
+    @rpc
+    def _enter(self) -> TNone:
+        # Set record signal
+        self._dma_record.push(self.name)
 
     @kernel
     def __enter__(self):  # type: () -> None
         # Save current time
-        self._duration = now_mu()
-        # Set record signal
-        self._record_signal.push(self.name)
+        self.saved_now_mu = now_mu()
+        # Call RPC
+        self._enter()
+
+    @rpc
+    def _exit(self) -> TNone:
+        # Reset record signal
+        self._dma_record.push('')
+        # Store properties of this trace
+        self._dma_traces[self.name] = _DMATrace(
+            name=self.name,
+            epoch=self.epoch,
+            duration=now_mu() - self.saved_now_mu,
+        )
 
     @kernel
     def __exit__(self, type_, value, traceback):  # type: (typing.Any, typing.Any, typing.Any) -> None
-        # Store duration
-        self._duration = now_mu() - self.duration
-        # Reset record signal
-        self._record_signal.push('')
+        # Call RPC
+        self._exit()
 
+    @rpc
+    def erase(self, name: TStr) -> TNone:
+        """Remove DMA trace."""
+        assert isinstance(name, str), 'DMA trace name must be of type str'
+        self._dma_traces.pop(name, None)  # No error when name does not exist
 
-class _DMAHandle:
-    """DMA handle class."""
+    @host_only
+    def _playback(self, trace: _DMATrace) -> None:
+        assert isinstance(trace, _DMATrace), 'DMA trace has an incorrect type'
 
-    _recording: _DMARecordContext
-    _epoch: int
+        # Place events for DMA playback
+        self._dma_play.push(True)  # Represents the event of playing a trace
+        self._dma_play_name.push(trace.name)  # Represents the duration of the event
 
-    def __init__(self, dma_recording: _DMARecordContext, epoch: int):
-        assert isinstance(dma_recording, _DMARecordContext)
-        assert isinstance(epoch, int) and epoch > 0
+        # Forward time by the duration of the DMA trace
+        delay_mu(trace.duration)
 
-        # Store attributes
-        self._recording = dma_recording
-        self._epoch = epoch
+        # Signal ending of DMA trace
+        self._dma_play_name.push('')
 
-    @property
-    def recording(self) -> _DMARecordContext:
-        return self._recording
+    @rpc
+    def playback(self, name: TStr) -> TNone:
+        """Playback DMA trace."""
+        assert isinstance(name, str), 'DMA trace name must be of type str'
 
-    @property
-    def epoch(self) -> int:
-        return self._epoch
+        # Verify trace
+        if name not in self._dma_traces:
+            raise KeyError(f'DMA trace "{name}" does not exist, cannot play')
+
+        # Playback trace
+        self._playback(self._dma_traces[name])
+
+    @rpc
+    def get_handle(self, name: TStr) -> TTuple([TInt32, TInt64, TInt32]):  # type: ignore[valid-type]
+        assert isinstance(name, str), 'DMA trace name must be of type str'
+
+        if name not in self._dma_traces:
+            raise KeyError(f'DMA trace "{name}" does not exist, cannot get handle')
+
+        # Obtain the DMA trace
+        trace = self._dma_traces[name]
+
+        # Create an artificial but unique handle that contains the epoch and an identifier of the DMA trace
+        handle = np.int32(self.epoch), np.int64(id(trace)), np.int32(0)
+        # Store a mapping from this handle to the name
+        self._dma_handles[handle] = name
+
+        # Return the handle
+        return handle
+
+    @rpc
+    def playback_handle(self, handle: TTuple([TInt32, TInt64, TInt32])) -> TNone:  # type: ignore[valid-type]
+        # Unpack handle
+        epoch, _, _ = handle
+
+        # Verify handle
+        if self.epoch != epoch:
+            # An epoch mismatch occurs when adding or erasing a DMA trace after obtaining the handle
+            raise DMAError('Invalid DMA handle, epoch mismatch')
+
+        # Playback trace (if the epoch matches, the trace will exist)
+        self._playback(self._dma_traces[self._dma_handles[handle]])
 
 
 class CoreDMA(DaxSimDevice):
-    _epoch: int
-    _dma_traces: typing.Dict[str, _DMARecordContext]
-    _dma_record: Signal
-    _dma_play: Signal
-    _dma_play_name: Signal
+
+    recorder: DMARecordContextManager
 
     def __init__(self, dmgr: typing.Any, **kwargs: typing.Any):
         # Call super
         super(CoreDMA, self).__init__(dmgr, **kwargs)
 
-        # Initialize epoch to zero
-        self._epoch = 0
-        # Dict for DMA traces
-        self._dma_traces = {}
+        # Initialize recorder
+        self.recorder = DMARecordContextManager(self)
 
-        # Register signal
-        signal_manager = get_signal_manager()
-        self._dma_record = signal_manager.register(self, 'record', str)
-        self._dma_play = signal_manager.register(self, 'play', object)
-        self._dma_play_name = signal_manager.register(self, 'play_name', str)
+    @property
+    def epoch(self) -> int:
+        return self.recorder.epoch
 
-    @kernel
-    def record(self, name):  # type: (str) -> _DMARecordContext
-        assert isinstance(name, str), 'DMA trace name must be of type str'
-
-        # Increment epoch
-        self._epoch += 1
-
-        # Create and store new DMA trace
-        recorder = _DMARecordContext(self.core, name, self._dma_record)
-        self._dma_traces[name] = recorder
-
-        # Return the record context
-        return recorder
+    @epoch.setter
+    def epoch(self, epoch: int) -> None:
+        assert isinstance(epoch, int)
+        self.recorder.epoch = epoch
 
     @kernel
-    def erase(self, name):  # type: (str) -> None
-        assert isinstance(name, str), 'DMA trace name must be of type str'
-
-        if name not in self._dma_traces:
-            raise KeyError(f'DMA trace "{name}" does not exist, can not be erased')
-        self._dma_traces.pop(name)
-
-        # Increment epoch
-        self._epoch += 1
+    def record(self, name):  # type: (str) -> DMARecordContextManager
+        self.epoch += 1
+        self.recorder.name = name
+        return self.recorder
 
     @kernel
-    def playback(self, name):  # type: (str) -> None
-        assert isinstance(name, str), 'DMA trace name must be of type str'
-
-        # Get handle
-        if name not in self._dma_traces:
-            raise KeyError(f'DMA trace "{name}" does not exist, can not be played')
-
-        # Playback recording
-        self._playback_recording(self._dma_traces[name])
+    def erase(self, name: TStr) -> TNone:
+        self.epoch += 1
+        self.recorder.erase(name)
 
     @kernel
-    def get_handle(self, name):  # type: (str) -> _DMAHandle
-        assert isinstance(name, str), 'DMA trace name must be of type str'
-
-        if name not in self._dma_traces:
-            raise KeyError(f'DMA trace "{name}" does not exist, can not obtain handle')
-
-        # Return the record context as the handle
-        return _DMAHandle(self._dma_traces[name], self._epoch)
+    def playback(self, name: TStr) -> TNone:
+        self.recorder.playback(name)
 
     @kernel
-    def playback_handle(self, handle):  # type: (_DMAHandle) -> None
-        assert isinstance(handle, _DMAHandle), 'DMA handle has an incorrect type'
+    def get_handle(self, name: TStr) -> TTuple([TInt32, TInt64, TInt32]):  # type: ignore[valid-type]
+        return self.recorder.get_handle(name)
 
-        # Verify handle
-        if self._epoch != handle.epoch:
-            # An epoch mismatch occurs when adding or erasing a DMA trace after obtaining the handle
-            raise DMAError(f'Invalid DMA handle for recording "{handle.recording.name}", epoch mismatch')
-
-        # Playback recording
-        self._playback_recording(handle.recording)
-
-    def _playback_recording(self, recording: _DMARecordContext) -> None:
-        assert isinstance(recording, _DMARecordContext), 'DMA recording has an incorrect type'
-
-        # Place events for DMA playback
-        self._dma_play.push(True)  # Represents the event of playing a trace
-        self._dma_play_name.push(recording.name)  # Represents the duration of the event
-
-        # Forward time by the duration of the DMA trace
-        delay_mu(recording.duration)
-
-        # Record ending of DMA trace
-        self._dma_play_name.push('')
+    @kernel
+    def playback_handle(self, handle: TTuple([TInt32, TInt64, TInt32])) -> TNone:  # type: ignore[valid-type]
+        self.recorder.playback_handle(handle)

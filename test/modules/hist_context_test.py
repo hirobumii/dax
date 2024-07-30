@@ -625,7 +625,7 @@ class HistogramAnalyzerTestCase(unittest.TestCase):
     def test_ndarray_to_counter(self):
         for c, a in [
             (collections.Counter([1, 2, 3, 3, 4, 4, 4, 9]), np.asarray([0, 1, 1, 2, 3, 0, 0, 0, 0, 1])),
-            (collections.Counter(), np.asarray([], dtype=np.int_)),
+            (collections.Counter(), np.asarray([], dtype=np.int64)),
         ]:
             n = HistogramAnalyzer.ndarray_to_counter(a)
             self.assertEqual(n, c, 'ndarray did not convert correctly to Counter')

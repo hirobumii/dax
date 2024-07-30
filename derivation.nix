@@ -49,7 +49,7 @@ buildPythonPackage rec {
 
   condaDependencies = [
     "python>=3.7"
-    "numpy"
+    "numpy<2"
     "scipy"
     "pyvcd"
     "natsort"

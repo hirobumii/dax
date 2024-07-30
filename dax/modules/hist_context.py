@@ -1151,7 +1151,7 @@ class HistogramAnalyzer:
         else:
             # Return zeroes based on max count, an empty array otherwise
             length = 0 if max_count is None else max_count + 1
-            return np.zeros(length, dtype=np.int_)
+            return np.zeros(length, dtype=np.int64)
 
     @classmethod
     def ndarray_to_counter(cls, histogram: typing.Sequence[int]) -> typing.Counter[RAW_T]:

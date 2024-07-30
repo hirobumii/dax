@@ -197,7 +197,7 @@ class TrapRfModule(DaxModule):
         assert num_steps >= 2, 'Number of steps must be at least 2'
 
         # Create the steps in dB
-        amp_list = np.linspace(init_amp, amp, num=num_steps, endpoint=True, dtype=float)
+        amp_list = np.linspace(init_amp, amp, num=num_steps, endpoint=True, dtype=np.float64)
 
         # Apply the cutoff (ramp not required below cutoff)
         amp_filter = amp_list >= self._ramp_cutoff

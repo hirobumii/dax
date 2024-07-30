@@ -39,18 +39,17 @@ class inexact(number):
     ...
 
 
-# int32, int64, and int_ have the same type properties as a Python int
+# int32 and int64 have the same type properties as a Python int
 int32 = int
 int64 = int
-int_ = int
 
-# let uint32 and uint64 also be an alias for a Python intu
+# let uint32 and uint64 also be an alias for a Python int
 uint32 = int
 uint64 = int
 
-# floating and float_ have the same type properties as a Python float
+# floating and float64 have the same type properties as a Python float
 floating = float
-float_ = float
+float64 = float
 
 # bool as the same type properties as a Python bool
 bool_ = bool

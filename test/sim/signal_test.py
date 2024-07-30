@@ -7,10 +7,10 @@ from artiq.language.core import now_mu, at_mu, delay, delay_mu, parallel, sequen
 from artiq.language.units import *
 import artiq.coredevice.ttl
 import artiq.coredevice.edge_counter
-import artiq.coredevice.ad9910  # type: ignore[import]
-import artiq.coredevice.ad9912  # type: ignore[import]
-import artiq.coredevice.ad53xx  # type: ignore[import]
-import artiq.coredevice.zotino  # type: ignore[import]
+import artiq.coredevice.ad9910
+import artiq.coredevice.ad9912
+import artiq.coredevice.ad53xx
+import artiq.coredevice.zotino
 
 from dax.experiment import DaxSystem
 from dax.sim import enable_dax_sim

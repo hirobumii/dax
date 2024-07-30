@@ -6,7 +6,7 @@ import time
 from dax.experiment import *
 from dax.util.units import freq_to_str, time_to_str
 
-import artiq.coredevice.ad9910  # type: ignore[import]
+import artiq.coredevice.ad9910
 
 __all__ = ['TrapRfModule']
 

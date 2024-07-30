@@ -1,7 +1,7 @@
 import random
 
 from artiq.experiment import *
-from artiq.coredevice.ad9910 import (  # type: ignore[import]
+from artiq.coredevice.ad9910 import (
     RAM_DEST_FTW, RAM_DEST_ASF, RAM_DEST_POW, RAM_DEST_POWASF,
     PHASE_MODE_TRACKING,
 )

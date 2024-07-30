@@ -8,7 +8,7 @@ from numpy import int32, int64, floor, ceil
 from artiq.language.core import kernel, portable, delay
 from artiq.language.units import us, MHz
 from artiq.language.types import TInt32, TInt64
-from artiq.coredevice.adf5356_reg import (  # type: ignore[import]
+from artiq.coredevice.adf5356_reg import (
     ADF5356_REG4_MUXOUT_UPDATE,
     ADF5356_REG6_RF_OUTPUT_A_POWER_UPDATE, ADF5356_REG6_RF_OUTPUT_A_POWER_GET, ADF5356_REG6_RF_OUTPUT_A_ENABLE,
     ADF5356_REG4_R_COUNTER_UPDATE,
@@ -32,7 +32,7 @@ from artiq.coredevice.adf5356_reg import (  # type: ignore[import]
     ADF5356_REG6_RF_DIVIDER_SELECT_GET, ADF5356_REG0_PRESCALER_GET,
     ADF5356_NUM_REGS
 )
-from artiq.coredevice.adf5356 import (  # type: ignore[import]
+from artiq.coredevice.adf5356 import (
     ADF5356_MIN_VCO_FREQ, ADF5356_MAX_VCO_FREQ, ADF5356_MAX_FREQ_PFD, ADF5356_MODULUS1,
     calculate_pll
 )

@@ -11,7 +11,7 @@ from numpy import int32, int64
 from artiq.language.core import kernel, delay, portable, now_mu, at_mu, delay_mu
 from artiq.language.units import us, ms
 from artiq.language.types import TBool, TInt32, TInt64, TFloat, TList, TTuple
-from artiq.coredevice.ad9910 import (  # type: ignore[import]
+from artiq.coredevice.ad9910 import (
     PHASE_MODE_CONTINUOUS, PHASE_MODE_ABSOLUTE, PHASE_MODE_TRACKING,
     RAM_DEST_FTW, RAM_DEST_POW, RAM_DEST_ASF, RAM_DEST_POWASF,
     urukul_sta_pll_lock

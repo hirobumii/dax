@@ -2,6 +2,7 @@ import typing
 import numpy as np
 
 from artiq.language.core import *
+from artiq.language.types import *
 
 from dax.sim.device import DaxSimDevice
 
@@ -29,7 +30,8 @@ class CoreCache(DaxSimDevice):
         # Cache
         self._cache = {} if cache is None else cache.copy()
 
-    def _get(self, key):  # type: (str) -> __V_T
+    @rpc
+    def _get(self, key: str) -> TList(TInt32):  # type: ignore[valid-type]
         if not isinstance(key, str):
             raise TypeError('Key must be of type str')
 
@@ -38,10 +40,11 @@ class CoreCache(DaxSimDevice):
         return self._cache.get(key, [])
 
     @kernel
-    def get(self, key):  # type: (str) -> __V_T
+    def get(self, key: TStr) -> TList(TInt32):  # type: ignore[valid-type]
         return self._get(key)
 
-    def _put(self, key, value):  # type: (str, __V_T) -> None
+    @rpc
+    def _put(self, key: str, value: __V_T) -> TNone:
         if not isinstance(key, str):
             raise TypeError('Key must be of type str')
         if not isinstance(value, list):
@@ -58,5 +61,5 @@ class CoreCache(DaxSimDevice):
             self._cache.pop(key, None)
 
     @kernel
-    def put(self, key, value):  # type: (str, __V_T) -> None
+    def put(self, key: TStr, value: TList(TInt32)) -> TNone:  # type: ignore[valid-type]
         return self._put(key, value)

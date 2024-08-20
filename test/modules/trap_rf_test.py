@@ -194,11 +194,12 @@ class TrapRfTestCase(dax.sim.test_case.PeekTestCase):
 
     @unittest.skipUnless(CI_ENABLED, 'Not in a CI environment, skipping long test')
     def test_max_amplitude(self):
+        self.env.dax_init()
+
         for max_amp in [9.0, 9.9, -60.8, -5.6, 2.7]:  # Not using 10.0 as it will give an assertion error first!
             with self.subTest(max_amp=max_amp):
                 # Set max amp
                 self.env.trap_rf.update_max_amp(max_amp)
-                self.env.trap_rf.init()  # Needs initialization to pick up new configuration
                 # Test
                 with self.assertRaises(ValueError, msg='Did not raise for too high amplitude'):
                     self.env.trap_rf.ramp(max_amp + 0.01, self.RESONANCE_FREQ)

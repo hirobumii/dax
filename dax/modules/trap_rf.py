@@ -528,6 +528,7 @@ class TrapRfModule(DaxModule):
         """
         assert isinstance(freq, float)
         assert freq > 0.0 * Hz
+        self._resonance_freq = freq
         self.set_dataset_sys(self._RESONANCE_FREQ_KEY, freq)
 
     @host_only
@@ -538,6 +539,7 @@ class TrapRfModule(DaxModule):
         """
         assert isinstance(diff, float)
         assert diff > 0.0 * Hz
+        self._resonance_diff = diff
         self.set_dataset_sys(self._RESONANCE_DIFF_KEY, diff)
 
     @host_only
@@ -549,6 +551,7 @@ class TrapRfModule(DaxModule):
         assert isinstance(amp, float)
         amp = self.dbm_to_db(amp)
         assert self._MIN_AMP <= amp <= self._MAX_AMP
+        self._max_amp = amp
         self.set_dataset_sys(self._MAX_AMP_KEY, amp)
 
     @host_only
@@ -559,6 +562,7 @@ class TrapRfModule(DaxModule):
         """
         assert isinstance(slope, float)
         assert slope > 0.0 * dB
+        self._ramp_slope = slope
         self.set_dataset_sys(self._RAMP_SLOPE_KEY, slope)
 
     @host_only
@@ -570,4 +574,5 @@ class TrapRfModule(DaxModule):
         :param compression: Flag to enable or disable ramp compression
         """
         assert isinstance(compression, bool)
+        self._ramp_compression = compression
         self.set_dataset_sys(self._RAMP_COMPRESSION_KEY, compression)

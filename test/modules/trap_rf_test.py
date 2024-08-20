@@ -156,7 +156,7 @@ class TrapRfTestCase(dax.sim.test_case.PeekTestCase):
     def test_re_ramp(self):
         self.env.dax_init()
 
-        def check():
+        def check(amp):
             self.assertAlmostEqual(self.peek(self.env.trap_rf._trap_rf, 'freq'), self.RESONANCE_FREQ, places=1)
             self.expect(self.env.trap_rf._trap_rf.cpld, f'att_{self.env.trap_rf._trap_rf.chip_select - 4}', 0 * dB)
             device_amp = 10 ** (self.env.trap_rf.dbm_to_db(amp) / 20)
@@ -167,9 +167,9 @@ class TrapRfTestCase(dax.sim.test_case.PeekTestCase):
         for amp in [-4.5, -60.8]:
             with self.subTest(amplitude=amp):
                 self.env.trap_rf.ramp(amp, self.RESONANCE_FREQ)
-                check()
+                check(amp)
                 self.env.trap_rf.re_ramp()
-                check()
+                check(amp)
 
     def test_dbm_db_conversion(self):
         self.env.dax_init()

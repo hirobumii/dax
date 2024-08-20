@@ -50,7 +50,12 @@ class TrapRfModule(DaxModule):
     _MIN_AMP: float = -91.0 * dB
     """Constant for minimum amplitude in the dynamic range of the device."""
     _ATT_MU: int = 0xff
-    """Constant attenuation value in machine units (att is fixed such that we can do conversion between dB and dBm)."""
+    """Constant attenuation value in machine units (att is fixed such that we can do conversion between dB and dBm).
+    Note that ``0xff`` means attenuation is zero, which means that the LPF function of the attenuator is also disabled.
+    Hence, the output signal has maximum amplitude but will contain harmonic noise from the DDS.
+    Normally that is not an issue since the output signal often goes through an external attenuator and a trap resonator
+    which both will act as filters and remove the harmonic noise. If this is an issue, please adjust accordingly.
+    """
     _RAMP_STEP_PERIOD: float = 1.0 * ms
     """Ramp step period (i.e. delay between two ramp steps)."""
     _DEFAULT_RAMP_COMPRESSION: bool = False

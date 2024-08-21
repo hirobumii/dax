@@ -470,7 +470,7 @@ class DaxScan(dax.base.control_flow.DaxControlFlow, abc.ABC):
         self._dax_scan_scannables[key] = [map_fn(v) for v in self._dax_scan_scannables[key]]
 
     @host_only
-    def get_scan_points(self) -> typing.Dict[str, typing.List[typing.Any]]:
+    def get_scan_points(self) -> typing.OrderedDict[str, typing.List[typing.Any]]:
         """Get the cartesian product of scan points for analysis.
 
         A list of values is returned on a per-key basis.
@@ -482,14 +482,14 @@ class DaxScan(dax.base.control_flow.DaxControlFlow, abc.ABC):
         This function will call :func:`init_scan_elements`. Normally, it means this
         function can be safely called in the prepare phase or later.
 
-        :return: A dict containing all the scan points on a per-key basis
+        :return: An ordered dict (based on the scan order) containing all the scan points on a per-key basis
         """
         self.init_scan_elements()
-        return {key: [getattr(point, key) for point, _ in self._dax_scan_elements]
-                for key in self._dax_scan_scannables}
+        return collections.OrderedDict((key, [getattr(point, key) for point, _ in self._dax_scan_elements])
+                                       for key in self._dax_scan_scannables)
 
     @host_only
-    def get_scannables(self) -> typing.Dict[str, typing.List[typing.Any]]:
+    def get_scannables(self) -> typing.OrderedDict[str, typing.List[typing.Any]]:
         """Get the scan points without product.
 
         For every key, a list of scan values is returned.
@@ -497,9 +497,9 @@ class DaxScan(dax.base.control_flow.DaxControlFlow, abc.ABC):
 
         To get the values including the product, see :func:`get_scan_points`.
 
-        :return: A dict containing the individual scan values on a per-key basis
+        :return: An ordered dict (based on the scan order) containing the individual scan values on a per-key basis
         """
-        return {key: list(scannable) for key, scannable in self._dax_scan_scannables.items()}
+        return collections.OrderedDict((key, list(scannable)) for key, scannable in self._dax_scan_scannables.items())
 
     @host_only
     def init_scan_elements(self) -> None:

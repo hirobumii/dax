@@ -2,11 +2,14 @@ import typing
 import types
 import shlex
 import argparse
+import pathlib
+import itertools
+import natsort
 
 import artiq.tools
 
 # No wildcard import to prevent aliasing with ``types``
-from dax.experiment import DaxClient, dax_client_factory, Experiment, StringValue, NoDefault
+from dax.experiment import DaxClient, dax_client_factory, Experiment, EnumerationValue, StringValue, NoDefault
 
 import dax.base.program
 import dax.util.artiq
@@ -27,10 +30,11 @@ class ProgramClient(DaxClient, Experiment):
     - An :class:`dax.interfaces.operation.OperationInterface`
     - A :class:`dax.interfaces.data_context.DataContextInterface`
 
-    Users can override the following attributes to change the default arguments of this client:
+    Users can override the following attributes to change the (default) arguments of this client:
 
     - :attr:`DEFAULT_OPERATION_KEY`
     - :attr:`DEFAULT_DATA_CONTEXT_KEY`
+    - :attr:`PROGRAM_DIR_PATH`
 
     This class can be customized by overriding the :func:`add_arguments`, :func:`setup`,
     and :func:`cleanup` functions.
@@ -42,6 +46,11 @@ class ProgramClient(DaxClient, Experiment):
     """Key of the default operation interface."""
     DEFAULT_DATA_CONTEXT_KEY: typing.ClassVar[typing.Union[str, typing.Type[NoDefault]]] = NoDefault
     """Key of the default data context interface."""
+    PROGRAMS_DIR_PATH: typing.ClassVar[typing.Union[str, pathlib.Path, None]] = None
+    """Path to the directory with programs of interest.
+    By providing a program directory path, the interface will add a dropdown box with all programs found.
+    If not provided, a field is added where the path of the program must be typed manually.
+    """
 
     _managers: typing.Any
     _scheduler: typing.Any
@@ -77,7 +86,8 @@ class ProgramClient(DaxClient, Experiment):
 
         # Obtain arguments
         self._file = self.get_argument(
-            'file', StringValue(), tooltip='File containing the program to run or an archive with a main.py file')
+            'file', self._get_file_argument_processor(),
+            tooltip='File containing the program to run or an archive with a main.py file')
         self._class = self.get_argument(
             'class', StringValue(''), tooltip='Class name of the program to run (optional)')
         self._arguments = self.get_argument(
@@ -179,6 +189,21 @@ class ProgramClient(DaxClient, Experiment):
         finally:
             # Write HDF5 file
             self._write_hdf5_file()
+
+    def _get_file_argument_processor(self, **kwargs: typing.Any) -> typing.Union[EnumerationValue, StringValue]:
+        if self.PROGRAMS_DIR_PATH is None:
+            # Return string argument to pass a path
+            return StringValue(**kwargs)
+        else:
+            # Get programs
+            programs_dir = pathlib.Path(self.PROGRAMS_DIR_PATH).expanduser().resolve()
+            programs = [
+                str(p)
+                for p in itertools.chain(*(programs_dir.rglob(f'*.{ext}') for ext in ['py', 'zip', 'tar']))
+                if p.is_file()
+            ]
+            # Return processor
+            return EnumerationValue(natsort.natsorted(programs), **kwargs) if programs else StringValue(**kwargs)
 
     def _get_managers(self, *, name: str = 'program',
                       arguments: typing.Dict[str, typing.Any]) -> dax.util.artiq.ManagersTuple:

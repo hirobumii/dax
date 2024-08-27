@@ -5,7 +5,7 @@ channels:
   - conda-forge
 dependencies:
   # DAX dependencies
-  - numpy<2
+  - numpy<2 # Constrain version for potential compatibility issues
   - scipy
   - pyvcd
   - natsort
@@ -15,10 +15,11 @@ dependencies:
   - h5py
   - networkx
   - sortedcontainers
-  - artiq
+  - artiq=7
   - sipyco
   - trap-dac-utils
   # Others
+  - python=3.9 # Match Python version of corresponding nixpkgs
   - llvmlite<0.40.0 # Limit version, see https://gitlab.com/duke-artiq/dax/-/issues/144
   # Packages required for testing
   - pytest

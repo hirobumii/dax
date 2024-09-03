@@ -32,16 +32,8 @@ class _PmtMonitorBase(DaxClient, Experiment, abc.ABC):
     """Default buffer size in samples."""
     MAX_BUFFER_SIZE: typing.ClassVar[int] = 32
     """Maximum buffer size in samples."""
-    DEFAULT_SLIDING_WINDOW_SIZE: typing.ClassVar[int] = 120
-    """Default sliding window size in seconds (zero for no sliding window)."""
-    DEFAULT_SUBSAMPLE_FACTOR: typing.ClassVar[int] = 0
-    """Default subsampling factor (<=1 for no subsampling)."""
     DEFAULT_APPLET_UPDATE_DELAY: typing.ClassVar[float] = 0.1
     """Default applet update delay in seconds."""
-    DATA_CLEANUP_THRESHOLD_MULTIPLIER: typing.ClassVar[int] = 4
-    """Data cleanup will occur when the number of samples exceeds the window size multiplied by this value."""
-    DATA_CLEANUP_PRESERVE_MULTIPLIER: typing.ClassVar[int] = 2
-    """Data cleanup will preserve the number of samples in a window multiplied by this value."""
 
     CCB_TOOL_CLASS: typing.Optional[typing.Type[CcbToolBase]] = CcbTool
     """The CCB tool class to use, use :const:`None` to fallback on the default CCB tool."""
@@ -63,18 +55,8 @@ class _PmtMonitorBase(DaxClient, Experiment, abc.ABC):
         assert isinstance(self.MAX_BUFFER_SIZE, int), 'Maximum buffer size must be of type int'
         assert self.MAX_BUFFER_SIZE > 0, 'Maximum buffer size must be greater than zero'
         assert self.DEFAULT_BUFFER_SIZE <= self.MAX_BUFFER_SIZE, 'Default buffer size greater than the max buffer size'
-        assert isinstance(self.DEFAULT_SLIDING_WINDOW_SIZE, int), 'Default sliding window size must be of type int'
-        assert self.DEFAULT_SLIDING_WINDOW_SIZE >= 0, 'Default sliding window size must be zero or greater'
-        assert isinstance(self.DEFAULT_SUBSAMPLE_FACTOR, int), 'Default subsample factor must be of type int'
-        assert self.DEFAULT_SUBSAMPLE_FACTOR >= 0, 'Default subsample factor must be zero or greater'
         assert isinstance(self.DEFAULT_APPLET_UPDATE_DELAY, float), 'Default applet update delay must be of type float'
         assert self.DEFAULT_APPLET_UPDATE_DELAY > 0.0, 'Default applet update delay must be greater than zero'
-        assert isinstance(self.DATA_CLEANUP_THRESHOLD_MULTIPLIER, int), \
-            'Data cleanup threshold multiplier must be of type int'
-        assert self.DATA_CLEANUP_THRESHOLD_MULTIPLIER > 0, 'Data cleanup threshold multiplier must be greater than zero'
-        assert isinstance(self.DATA_CLEANUP_PRESERVE_MULTIPLIER, int), \
-            'Data cleanup preserve multiplier must be of type int'
-        assert self.DATA_CLEANUP_PRESERVE_MULTIPLIER > 0, 'Data cleanup preserve multiplier must be greater than zero'
         assert self.CCB_TOOL_CLASS is None or issubclass(self.CCB_TOOL_CLASS, CcbToolBase), \
             'CCB tool class must be a subclass of CcbToolBase or None'
         assert is_kernel(self.device_setup), 'device_setup() must be a kernel function'
@@ -117,11 +99,6 @@ class _PmtMonitorBase(DaxClient, Experiment, abc.ABC):
             EnumerationValue(list(self._COUNT_SCALES), default='kHz'),
             tooltip='Scaling factor for the PMT counts graph'
         )
-        self.sliding_window: int = self.get_argument(
-            'Data window size',
-            NumberValue(self.DEFAULT_SLIDING_WINDOW_SIZE, unit='s', min=0, ndecimals=0, step=10),
-            tooltip='Data window size (use 0 for infinite window size)'
-        )
         self.update_kernel_invariants('detection_window', 'buffer_size')
 
         # Add extra arguments
@@ -129,30 +106,7 @@ class _PmtMonitorBase(DaxClient, Experiment, abc.ABC):
         self.add_arguments()
 
         # Dataset related arguments
-        self.reset_data: bool = self.get_argument(
-            'Reset data',
-            BooleanValue(True),
-            group='Dataset',
-            tooltip='Clear old data at start'
-        )
-        self.reset_data_resume: bool = self.get_argument(
-            'Reset data when resuming',
-            BooleanValue(False),
-            group='Dataset',
-            tooltip='Clear old data when resuming from a pause'
-        )
-        self.auto_data_cleanup: bool = self.get_argument(
-            'Automatic data cleanup',
-            BooleanValue(True),
-            group='Dataset',
-            tooltip='Clean data outside the window periodically (does not clean data if data window size is infinite)'
-        )
-        self.archive_data: bool = self.get_argument(
-            'Archive data',
-            BooleanValue(False),
-            group='Dataset',
-            tooltip='Archive the obtained data in the HDF5 output file'
-        )
+        self._add_arguments_dataset()
         self.dataset_key: str = self.get_argument(
             'Dataset key',
             StringValue(self.DEFAULT_DATASET),
@@ -166,12 +120,6 @@ class _PmtMonitorBase(DaxClient, Experiment, abc.ABC):
             BooleanValue(True),
             group='Applet',
             tooltip='Call CCB create applet command at start'
-        )
-        self.subsample: int = self.get_argument(
-            'Subsample',
-            NumberValue(self.DEFAULT_SUBSAMPLE_FACTOR, min=0, ndecimals=0, step=1),
-            group='Applet',
-            tooltip='Subsample data by the given factor before plotting (<=1 for no subsampling)'
         )
         self.applet_update_delay: float = self.get_argument(
             'Applet update delay',
@@ -194,29 +142,17 @@ class _PmtMonitorBase(DaxClient, Experiment, abc.ABC):
         """
         pass
 
-    def _add_arguments_applet(self) -> None:
-        """Add custom arguments specifically in the applets group."""
+    def _add_arguments_dataset(self) -> None:
+        """Add custom arguments specifically in the dataset group."""
         pass
 
-    @abc.abstractmethod
-    def _create_applet(self, *args: typing.Any, **kwargs: typing.Any) -> None:  # pragma: no cover
-        """Create applet.
-
-        :param args: Positional arguments for plotting **excluding the applet name**
-        :param kwargs: Keyword arguments for plotting
-        """
+    def _add_arguments_applet(self) -> None:
+        """Add custom arguments specifically in the applets group."""
         pass
 
     def prepare(self) -> None:
         if self.detection_window <= 0.0:
             raise ValueError('Detection window must be greater than zero')
-
-        # Prepare dataset kwargs
-        self.dataset_kwargs = {'archive': self.archive_data, 'broadcast': True, 'persist': False}
-
-        if self.archive_data and not self.auto_data_cleanup:
-            self.logger.warning('Auto data cleanup disabled and data archiving enabled, '
-                                'this can result in a large HDF5 output file')
 
         # Convert the detection delay to machine units
         # The lowest number of machine units required to separate two events is ``core.ref_multiplier``
@@ -225,21 +161,6 @@ class _PmtMonitorBase(DaxClient, Experiment, abc.ABC):
                                                          self.core.ref_multiplier))
         self.update_kernel_invariants('detection_delay_mu')
 
-        if self.sliding_window > 0:
-            # Calculate window size in samples
-            self.window_size_samples: int = round(self.sliding_window / (self.detection_window + self.detection_delay))
-        else:
-            # Disable sliding window
-            self.window_size_samples = 0
-
-        if self.auto_data_cleanup and self.window_size_samples > 0:
-            # Calculate threshold for data cleanup
-            self.data_cleanup_threshold: int = self.window_size_samples * self.DATA_CLEANUP_THRESHOLD_MULTIPLIER
-        else:
-            # Disable automatic data cleanup
-            self.auto_data_cleanup = False
-            self.data_cleanup_threshold = 0
-
         if self.count_scale_label != self._RAW_COUNT:
             # Pre-calculate Y-scalar
             self.y_scalar: float = 1.0 / self.detection_window / self._COUNT_SCALES[self.count_scale_label]
@@ -247,75 +168,11 @@ class _PmtMonitorBase(DaxClient, Experiment, abc.ABC):
             # No scaling
             self.y_scalar = 1.0
 
-    def analyze(self):
-        if self.archive_data:
-            # Archive relevant data
-            self.set_dataset('detection_window', self.detection_window)
-            self.set_dataset('detection_delay', self.detection_delay)
-            self.set_dataset('y_scalar', self.y_scalar)
-            self.logger.info(f'Number of data points prepared for archiving: {len(self._data)}')
-
     def run(self) -> None:
-        # Initial value is reset to an empty list or try to obtain the previous value defaulting to an empty list
-        if self.reset_data:
-            self.logger.info('Starting with empty dataset')
-            self._data: typing.List[typing.Any] = []
-        else:
-            previous_data = self.get_dataset(self.dataset_key, default=[], archive=False)
-            if isinstance(previous_data, list):
-                self.logger.info('Appending to previous dataset')
-                self._data = previous_data
-            else:
-                self.logger.info('Previous dataset invalid, starting with empty dataset')
-                self._data = []
-
-        # Set the result datasets
-        self.set_dataset(self.dataset_key, self._data.copy(), **self.dataset_kwargs)
-
-        # Log messages from the prepare phase
-        if self.window_size_samples > 0:
-            self.logger.debug(f'Window size set to {self.window_size_samples} sample(s)')
-        self.logger.debug(f'Automatic data cleanup: {self.auto_data_cleanup}')
-
-        if self.create_applet:
-            # Construct X-label
-            if self.sliding_window > 0:
-                x_label: str = f'Window size: {time_to_str(self.sliding_window, precision=0)}'
-            else:
-                x_label = 'Sample'
-
-            # Create the applet Y-label
-            if self.count_scale_label != self._RAW_COUNT:
-                y_label: str = f'Counts per second ({self.count_scale_label})'
-            else:
-                y_label = 'Raw counts'
-
-            # Create the applet
-            self._create_applet(
-                self.dataset_key, group=self.APPLET_GROUP, update_delay=self.applet_update_delay,
-                sliding_window=self.window_size_samples, subsample=self.subsample, x_label=x_label, y_label=y_label
-            )
-
         try:
             # Only stop when termination is requested
             while True:
-                # Host setup
-                self.host_setup()
-                # Monitor
-                self.logger.info('Start monitoring')
-                self.monitor()
-                # Host cleanup
-                self.host_cleanup()
-
-                # To pause, close communications and call the pause function
-                self.logger.info('Pausing')
-                self.core.comm.close()
-                self.scheduler.pause()  # Can raise a TerminationRequested exception
-
-                if self.reset_data_resume:
-                    # Reset dataset when resuming
-                    self._data = []
-                    self.set_dataset(self.dataset_key, self._data.copy(), **self.dataset_kwargs)
+                self._run()
 
         except TerminationRequested:
             # Experiment was terminated, gracefully end the experiment
@@ -334,6 +191,21 @@ class _PmtMonitorBase(DaxClient, Experiment, abc.ABC):
             if self.applet_auto_close:
                 # Disable the applet
                 self.ccb.disable_applet_group(self.APPLET_GROUP)
+
+    @host_only
+    def _run(self) -> None:
+        # Host setup
+        self.host_setup()
+        # Monitor
+        self.logger.info('Start monitoring')
+        self.monitor()
+        # Host cleanup
+        self.host_cleanup()
+
+        # To pause, close communications and call the pause function
+        self.logger.info('Pausing')
+        self.core.comm.close()
+        self.scheduler.pause()  # Can raise a TerminationRequested exception
 
     @kernel
     def monitor(self):  # type: () -> None
@@ -357,18 +229,6 @@ class _PmtMonitorBase(DaxClient, Experiment, abc.ABC):
             self.core.reset()
             # Device cleanup
             self.device_cleanup()
-
-    def store(self, data: typing.Any) -> None:
-        # Append data
-        self._data.append(data)
-
-        if self.auto_data_cleanup and len(self._data) > self.data_cleanup_threshold:
-            # Cleanup data
-            self._data = self._data[-self.window_size_samples * self.DATA_CLEANUP_PRESERVE_MULTIPLIER:]
-            self.set_dataset(self.dataset_key, self._data.copy(), **self.dataset_kwargs)
-        else:
-            # Append to dataset
-            self.append_to_dataset(self.dataset_key, data)
 
     @abc.abstractmethod
     def _detect(self) -> None:  # pragma: no cover
@@ -421,8 +281,184 @@ class _PmtMonitorBase(DaxClient, Experiment, abc.ABC):
         return detection.get_pmt_array()
 
 
+class _PmtMonitorTimeSeriesBase(_PmtMonitorBase, abc.ABC):
+
+    DEFAULT_SLIDING_WINDOW_SIZE: typing.ClassVar[int] = 120
+    """Default sliding window size in seconds (zero for no sliding window)."""
+    DEFAULT_SUBSAMPLE_FACTOR: typing.ClassVar[int] = 0
+    """Default subsampling factor (<=1 for no subsampling)."""
+    DATA_CLEANUP_THRESHOLD_MULTIPLIER: typing.ClassVar[int] = 4
+    """Data cleanup will occur when the number of samples exceeds the window size multiplied by this value."""
+    DATA_CLEANUP_PRESERVE_MULTIPLIER: typing.ClassVar[int] = 2
+    """Data cleanup will preserve the number of samples in a window multiplied by this value."""
+
+    @abc.abstractmethod
+    def _create_applet(self, *args: typing.Any, **kwargs: typing.Any) -> None:  # pragma: no cover
+        """Create applet.
+
+        :param args: Positional arguments for plotting **excluding the applet name**
+        :param kwargs: Keyword arguments for plotting
+        """
+        pass
+
+    def _add_arguments_internal(self) -> None:
+        self.sliding_window: int = self.get_argument(
+            'Data window size',
+            NumberValue(self.DEFAULT_SLIDING_WINDOW_SIZE, unit='s', min=0, ndecimals=0, step=10),
+            tooltip='Data window size (use 0 for infinite window size)'
+        )
+
+    def _add_arguments_dataset(self) -> None:
+        self.reset_data: bool = self.get_argument(
+            'Reset data',
+            BooleanValue(True),
+            group='Dataset',
+            tooltip='Clear old data at start'
+        )
+        self.reset_data_resume: bool = self.get_argument(
+            'Reset data when resuming',
+            BooleanValue(False),
+            group='Dataset',
+            tooltip='Clear old data when resuming from a pause'
+        )
+        self.auto_data_cleanup: bool = self.get_argument(
+            'Automatic data cleanup',
+            BooleanValue(True),
+            group='Dataset',
+            tooltip='Clean data outside the window periodically (does not clean data if data window size is infinite)'
+        )
+        self.archive_data: bool = self.get_argument(
+            'Archive data',
+            BooleanValue(False),
+            group='Dataset',
+            tooltip='Archive the obtained data in the HDF5 output file'
+        )
+
+    def _add_arguments_applet(self) -> None:
+        self.subsample: int = self.get_argument(
+            'Subsample',
+            NumberValue(self.DEFAULT_SUBSAMPLE_FACTOR, min=0, ndecimals=0, step=1),
+            group='Applet',
+            tooltip='Subsample data by the given factor before plotting (<=1 for no subsampling)'
+        )
+
+    def build(self) -> None:  # type: ignore[override]
+        assert isinstance(self.DEFAULT_SLIDING_WINDOW_SIZE, int), 'Default sliding window size must be of type int'
+        assert self.DEFAULT_SLIDING_WINDOW_SIZE >= 0, 'Default sliding window size must be zero or greater'
+        assert isinstance(self.DEFAULT_SUBSAMPLE_FACTOR, int), 'Default subsample factor must be of type int'
+        assert self.DEFAULT_SUBSAMPLE_FACTOR >= 0, 'Default subsample factor must be zero or greater'
+        assert isinstance(self.DATA_CLEANUP_THRESHOLD_MULTIPLIER, int), \
+            'Data cleanup threshold multiplier must be of type int'
+        assert self.DATA_CLEANUP_THRESHOLD_MULTIPLIER > 0, 'Data cleanup threshold multiplier must be greater than zero'
+        assert isinstance(self.DATA_CLEANUP_PRESERVE_MULTIPLIER, int), \
+            'Data cleanup preserve multiplier must be of type int'
+        assert self.DATA_CLEANUP_PRESERVE_MULTIPLIER > 0, 'Data cleanup preserve multiplier must be greater than zero'
+
+        # Call super
+        super().build()
+
+    def prepare(self) -> None:
+        # Call super
+        super().prepare()
+
+        # Prepare dataset kwargs
+        self.dataset_kwargs = {'archive': self.archive_data, 'broadcast': True, 'persist': False}
+
+        if self.archive_data and not self.auto_data_cleanup:
+            self.logger.warning('Auto data cleanup disabled and data archiving enabled, '
+                                'this can result in a large HDF5 output file')
+
+        if self.sliding_window > 0:
+            # Calculate window size in samples
+            self.window_size_samples: int = round(self.sliding_window / (self.detection_window + self.detection_delay))
+        else:
+            # Disable sliding window
+            self.window_size_samples = 0
+
+        if self.auto_data_cleanup and self.window_size_samples > 0:
+            # Calculate threshold for data cleanup
+            self.data_cleanup_threshold: int = self.window_size_samples * self.DATA_CLEANUP_THRESHOLD_MULTIPLIER
+        else:
+            # Disable automatic data cleanup
+            self.auto_data_cleanup = False
+            self.data_cleanup_threshold = 0
+
+    def run(self) -> None:
+        # Initial value is reset to an empty list or try to obtain the previous value defaulting to an empty list
+        if self.reset_data:
+            self.logger.info('Starting with empty dataset')
+            self._data: typing.List[typing.Any] = []
+        else:
+            previous_data = self.get_dataset(self.dataset_key, default=[], archive=False)
+            if isinstance(previous_data, list):
+                self.logger.info('Appending to previous dataset')
+                self._data = previous_data
+            else:
+                self.logger.info('Previous dataset invalid, starting with empty dataset')
+                self._data = []
+
+        # Set the result datasets
+        self.set_dataset(self.dataset_key, self._data.copy(), **self.dataset_kwargs)
+
+        # Log messages from the prepare phase
+        if self.window_size_samples > 0:
+            self.logger.debug(f'Window size set to {self.window_size_samples} sample(s)')
+        self.logger.debug(f'Automatic data cleanup: {self.auto_data_cleanup}')
+
+        if self.create_applet:
+            # Construct X-label
+            if self.sliding_window > 0:
+                x_label: str = f'Window size: {time_to_str(self.sliding_window, precision=0)}'
+            else:
+                x_label = 'Sample'
+
+            # Create the applet Y-label
+            if self.count_scale_label != self._RAW_COUNT:
+                y_label: str = f'Counts per second ({self.count_scale_label})'
+            else:
+                y_label = 'Raw counts'
+
+            # Create the applet
+            self._create_applet(
+                self.dataset_key, group=self.APPLET_GROUP, update_delay=self.applet_update_delay,
+                sliding_window=self.window_size_samples, subsample=self.subsample, x_label=x_label, y_label=y_label
+            )
+
+        # Call super
+        super().run()
+
+    def _run(self) -> None:
+        # Call super
+        super()._run()
+
+        if self.reset_data_resume:
+            # Reset dataset when resuming
+            self._data = []
+            self.set_dataset(self.dataset_key, self._data.copy(), **self.dataset_kwargs)
+
+    def store(self, data: typing.Any) -> None:
+        # Append data
+        self._data.append(data)
+
+        if self.auto_data_cleanup and len(self._data) > self.data_cleanup_threshold:
+            # Cleanup data
+            self._data = self._data[-self.window_size_samples * self.DATA_CLEANUP_PRESERVE_MULTIPLIER:]
+            self.set_dataset(self.dataset_key, self._data.copy(), **self.dataset_kwargs)
+        else:
+            # Append to dataset
+            self.append_to_dataset(self.dataset_key, data)
+
+    def analyze(self):
+        if self.archive_data:
+            # Archive relevant data
+            self.set_dataset('detection_window', self.detection_window)
+            self.set_dataset('detection_delay', self.detection_delay)
+            self.set_dataset('y_scalar', self.y_scalar)
+            self.logger.info(f'Number of data points prepared for archiving: {len(self._data)}')
+
+
 @dax_client_factory
-class PmtMonitor(_PmtMonitorBase):
+class PmtMonitor(_PmtMonitorTimeSeriesBase):
     """PMT monitor utility to monitor a single PMT channel."""
 
     APPLET_GROUP = 'dax.pmt_monitor'
@@ -444,6 +480,9 @@ class PmtMonitor(_PmtMonitorBase):
         assert isinstance(self.DEFAULT_NUM_DIGITS_BIG_NUMBER, int)
         assert self.DEFAULT_NUM_DIGITS_BIG_NUMBER >= 0, 'Default number of digits must be zero or greater'
 
+        # Call super
+        super()._add_arguments_internal()
+
         # Dict with available applet types
         self._applet_types: typing.Dict[str, typing.Callable[..., None]] = {
             self._PLOT_XY: self.ccb.plot_xy,
@@ -464,6 +503,9 @@ class PmtMonitor(_PmtMonitorBase):
         self.update_kernel_invariants('pmt_channel')
 
     def _add_arguments_applet(self) -> None:
+        # Call super
+        super()._add_arguments_applet()
+
         # Plot XY applet args
         self.moving_average: int = self.get_argument(
             'Moving average',
@@ -514,8 +556,8 @@ class PmtMonitor(_PmtMonitorBase):
 
 
 @dax_client_factory
-class MultiPmtMonitor(_PmtMonitorBase):
-    """PMT monitor utility to monitor multiple PMT channels simultaneously."""
+class MultiPmtMonitor(_PmtMonitorTimeSeriesBase):
+    """PMT monitor utility to monitor multiple PMT channels simultaneously as time series."""
 
     APPLET_GROUP = 'dax.multi_pmt_monitor'
     DEFAULT_DATASET = 'plot.dax.multi_pmt_monitor'
@@ -528,6 +570,9 @@ class MultiPmtMonitor(_PmtMonitorBase):
         assert not self.TITLES or len(self.TITLES) == len(self.pmt_array), \
             'The sequence of applet titles must be empty or have the same length as the PMT array'
         assert all(t is None or isinstance(t, str) for t in self.TITLES), 'Titles must be of type str or None'
+
+        # Call super
+        super()._add_arguments_internal()
 
         # Arguments
         self.separate_applets: bool = self.get_argument(

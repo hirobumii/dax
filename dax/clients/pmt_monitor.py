@@ -227,6 +227,9 @@ class _PmtMonitorBase(DaxClient, Experiment, abc.ABC):
         finally:
             # Drop buffered data by resetting core
             self.core.reset()
+            # Break and wait to prevent rapid reset() calls which can cause runtime panics
+            self.core.break_realtime()
+            self.core.wait_until_mu(now_mu())
             # Device cleanup
             self.device_cleanup()
 

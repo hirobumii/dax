@@ -12,7 +12,7 @@ from dax.util.ccb import get_ccb_tool, CcbTool, CcbToolBase
 from dax.util.artiq import is_kernel
 from dax.util.units import time_to_str
 
-__all__ = ['PmtMonitor', 'MultiPmtMonitor']
+__all__ = ['PmtMonitor', 'MultiPmtMonitor', 'HistogramPmtMonitor']
 
 # Workaround required for Python<3.9
 if typing.TYPE_CHECKING:  # pragma: no cover
@@ -637,3 +637,50 @@ class MultiPmtMonitor(_PmtMonitorTimeSeriesBase):
         data = [c * self.y_scalar for c in counts]
         # Store data
         self.store(data)
+
+
+@dax_client_factory
+class HistogramPmtMonitor(_PmtMonitorBase):
+    """PMT monitor utility to monitor multiple PMT channels simultaneously with a histogram."""
+
+    APPLET_GROUP = 'dax.histogram_pmt_monitor'
+    DEFAULT_DATASET = 'plot.dax.histogram_pmt_monitor'
+
+    def run(self) -> None:
+        if self.create_applet:
+            # Create bin boundaries
+            x_dataset_key = f'{self.dataset_key}_x'
+            x_data = np.arange(len(self.pmt_array) + 1) - 0.5  # Align with ticks on the X axis
+            self.set_dataset(x_dataset_key, x_data, archive=False, broadcast=True)
+
+            # Create the applet
+            self.ccb.plot_hist(
+                'histogram_pmt_monitor', self.dataset_key, x=x_dataset_key,
+                group=self.APPLET_GROUP, update_delay=self.applet_update_delay,
+            )
+
+        # Call super
+        super().run()
+
+    @kernel
+    def _detect(self):  # type: () -> None
+        # Perform detection (using low-level control for maximum performance)
+        for p in self.pmt_array:
+            p.set_config(True, False, False, True)
+        delay(self.detection_window)
+        for p in self.pmt_array:
+            p.set_config(False, False, True, False)
+
+    @kernel
+    def _count(self):  # type: () -> None
+        # Get counts
+        counts = [p.fetch_count() for p in self.pmt_array]
+        # Store obtained counts
+        self._store(counts)
+
+    @rpc(flags={'async'})
+    def _store(self, counts):  # type: (typing.List[int]) -> None
+        # Calculate data to store
+        data = [c * self.y_scalar for c in counts]
+        # Set dataset
+        self.set_dataset(self.dataset_key, data, archive=False, broadcast=True)

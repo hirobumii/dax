@@ -1,9 +1,9 @@
 import typing
 
 import artiq.coredevice.urukul
-import artiq.coredevice.ad9910  # type: ignore[import-untyped]
-import artiq.coredevice.ad9912  # type: ignore[import-untyped]
-import artiq.coredevice.suservo  # type: ignore[import-untyped]
+import artiq.coredevice.ad9910
+import artiq.coredevice.ad9912
+import artiq.coredevice.suservo
 
 from dax.experiment import *
 import dax.util.units

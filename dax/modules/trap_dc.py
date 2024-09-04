@@ -12,8 +12,8 @@ from trap_dac_utils.reader import BaseReader
 from trap_dac_utils.schemas import LINEAR_COMBO, SMART_DMA
 from trap_dac_utils.types import LABEL_FIELD, LINE_T, SpecialCharacter, SOLUTION_T, MAP_T, CONFIG_T
 
-import artiq.coredevice.zotino  # type: ignore[import-untyped]
-import artiq.coredevice.ad53xx  # type: ignore[import-untyped]
+import artiq.coredevice.zotino
+import artiq.coredevice.ad53xx
 
 """Zotino Path and Line types"""
 _ZOTINO_KEY_T = typing.List[float]

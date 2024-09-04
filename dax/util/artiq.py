@@ -13,7 +13,7 @@ import artiq.language.core
 import artiq.language.environment
 import artiq.language.scan
 import artiq.master.worker_db
-import artiq.master.worker_impl  # type: ignore[import-untyped]
+import artiq.master.worker_impl
 import artiq.master.databases
 import artiq.frontend.artiq_run  # type: ignore[import-untyped]
 

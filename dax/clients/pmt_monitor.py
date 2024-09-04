@@ -365,7 +365,9 @@ class _PmtMonitorTimeSeriesBase(_PmtMonitorBase, abc.ABC):
         super().prepare()
 
         # Prepare dataset kwargs
-        self.dataset_kwargs = {'archive': self.archive_data, 'broadcast': True, 'persist': False}
+        self.dataset_kwargs: typing.Dict[str, typing.Any] = {
+            'archive': self.archive_data, 'broadcast': True, 'persist': False
+        }
 
         if self.archive_data and not self.auto_data_cleanup:
             self.logger.warning('Auto data cleanup disabled and data archiving enabled, '

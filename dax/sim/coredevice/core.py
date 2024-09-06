@@ -6,6 +6,7 @@ import numpy as np
 
 from artiq.language.core import kernel, portable, rpc, at_mu, now_mu, delay_mu, sequential, set_time_manager
 from artiq.language.types import TNone, TInt64
+from artiq.compiler.embedding import EmbeddingMap  # type: ignore[import-untyped]
 import artiq.coredevice.core
 
 from dax.util.artiq_version import ARTIQ_MAJOR_VERSION
@@ -173,6 +174,27 @@ class BaseCore(DaxSimDevice):
                 return function(*args, **kwargs)
 
             return precompiled_fn
+
+    if ARTIQ_MAJOR_VERSION >= 8:
+        def notify_run_end(self) -> None:
+            pass
+
+        def compile_subkernel(
+            self, sid: int, subkernel_fn: typing.Callable[..., typing.Any],
+            embedding_map: EmbeddingMap, args: typing.Sequence[typing.Any],
+            subkernel_arg_types: typing.Mapping[int, typing.Sequence[typing.Any]],
+            subkernels: typing.Any
+        ) -> typing.Tuple[int, typing.Any, EmbeddingMap]:
+            raise RuntimeError('Compile subkernel function not available')
+
+        def compile_and_upload_subkernels(
+            self, embedding_map: EmbeddingMap, args: typing.Sequence[typing.Any],
+            subkernel_arg_types: typing.Mapping[int, typing.Sequence[typing.Any]]
+        ) -> None:
+            raise RuntimeError('Compile subkernel function not available')
+
+        def trigger_analyzer_proxy(self) -> None:
+            pass
 
 
 class Core(BaseCore):

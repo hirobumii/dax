@@ -14,6 +14,7 @@ from artiq.language.types import TInt32, TInt64
 
 from dax.sim.device import DaxSimDevice
 from dax.sim.signal import get_signal_manager
+from dax.util.artiq_version import ARTIQ_MAJOR_VERSION
 
 
 class TTLOut(DaxSimDevice):
@@ -76,6 +77,12 @@ class TTLOut(DaxSimDevice):
     def _pulse_notify(self):
         for fn in self._subscribers:
             fn()
+
+    if ARTIQ_MAJOR_VERSION >= 8:
+        # noinspection PyUnusedLocal
+        @staticmethod
+        def get_rtio_channels(channel, **kwargs):
+            return [(channel, None)]
 
 
 class TTLInOut(TTLOut):
@@ -339,3 +346,9 @@ class TTLClockGen(DaxSimDevice):
     @kernel
     def stop(self):
         self.set(0.0)
+
+    if ARTIQ_MAJOR_VERSION >= 8:
+        # noinspection PyUnusedLocal
+        @staticmethod
+        def get_rtio_channels(channel, **kwargs):
+            return [(channel, None)]

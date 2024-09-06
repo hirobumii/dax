@@ -437,6 +437,26 @@ class Phaser(DaxSimDevice):
     def dac_tune_fifo_offset(self):
         raise NotImplementedError
 
+    if ARTIQ_MAJOR_VERSION >= 8:
+        from artiq.coredevice.phaser import PHASER_GW_BASE, PHASER_GW_MIQRO
+
+        # noinspection PyUnusedLocal
+        @staticmethod
+        def get_rtio_channels(channel_base, gw_rev=PHASER_GW_BASE, **kwargs):
+            if gw_rev == PHASER_GW_MIQRO:
+                return [(channel_base, "base"), (channel_base + 1, "ch0"), (channel_base + 2, "ch1")]
+            elif gw_rev == PHASER_GW_BASE:
+                return [(channel_base, "base"),
+                        (channel_base + 1, "ch0 frequency"),
+                        (channel_base + 2, "ch0 phase amplitude"),
+                        (channel_base + 3, "ch1 frequency"),
+                        (channel_base + 4, "ch1 phase amplitude")]
+            raise ValueError("invalid gw_rev `{}`".format(gw_rev))
+
+        @kernel
+        def write16(self, addr, data):
+            raise NotImplementedError
+
 
 class PhaserChannel:
     def __init__(self, phaser, index, trf):

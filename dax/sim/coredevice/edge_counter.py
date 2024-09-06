@@ -16,6 +16,7 @@ from artiq.language.types import TNone, TBool, TInt32, TInt64, TTuple
 
 from dax.sim.device import DaxSimDevice
 from dax.sim.signal import get_signal_manager, Signal
+from dax.util.artiq_version import ARTIQ_MAJOR_VERSION
 
 
 class _EdgeType(enum.IntEnum):
@@ -212,3 +213,9 @@ class EdgeCounter(DaxSimDevice):
     @kernel
     def fetch_timestamped_count(self, timeout_mu=int64(-1)) -> TTuple([TInt64, TInt32]):  # type: ignore[valid-type]
         return self._fetch_timestamped_count()
+
+    if ARTIQ_MAJOR_VERSION >= 8:
+        # noinspection PyUnusedLocal
+        @staticmethod
+        def get_rtio_channels(channel, **kwargs):
+            return [(channel, None)]

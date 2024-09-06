@@ -345,7 +345,7 @@ class _PmtMonitorTimeSeriesBase(_PmtMonitorBase, abc.ABC):
             tooltip='Subsample data by the given factor before plotting (<=1 for no subsampling)'
         )
 
-    def build(self) -> None:  # type: ignore[override]
+    def build(self) -> None:
         assert isinstance(self.DEFAULT_SLIDING_WINDOW_SIZE, int), 'Default sliding window size must be of type int'
         assert self.DEFAULT_SLIDING_WINDOW_SIZE >= 0, 'Default sliding window size must be zero or greater'
         assert isinstance(self.DEFAULT_SUBSAMPLE_FACTOR, int), 'Default subsample factor must be of type int'

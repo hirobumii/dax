@@ -60,13 +60,15 @@ class CoredeviceSignatureTestCase(unittest.TestCase):
 
         # Get function lists
         dax_m = [(n, f) for n, f in inspect.getmembers(dax_cls, inspect.isfunction) if not n.startswith('_')]
+        dax_m_set = {n for n, _ in dax_m}
         artiq_m = [(n, f) for n, f in inspect.getmembers(artiq_cls, inspect.isfunction) if not n.startswith('_')]
         artiq_m_set = {n for n, _ in artiq_m}  # Set of real driver functions
 
         # Verify if public functions are the same
-        self.assertGreaterEqual({n for n, _ in dax_m}, artiq_m_set,
+        self.assertGreaterEqual(dax_m_set, artiq_m_set,
                                 f'Simulated driver class {dax_cls.__qualname__} does not implement all functions of '
-                                f'the ARTIQ driver class {artiq_cls.__qualname__}')
+                                f'the ARTIQ driver class {artiq_cls.__qualname__}. Missing functions: '
+                                f'{artiq_m_set - dax_m_set}')
 
         # Filter DAX class function list to match the ARTIQ class function list
         dax_m = [(n, f) for n, f in dax_m if n in artiq_m_set]

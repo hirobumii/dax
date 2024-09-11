@@ -32,6 +32,8 @@ class _PmtMonitorBase(DaxClient, Experiment, abc.ABC):
     """Default buffer size in samples."""
     MAX_BUFFER_SIZE: typing.ClassVar[int] = 32
     """Maximum buffer size in samples."""
+    DEFAULT_PRIORITY: typing.ClassVar[typing.Union[int, None]] = None
+    """The default scheduling priority."""
     DEFAULT_APPLET_UPDATE_DELAY: typing.ClassVar[float] = 0.1
     """Default applet update delay in seconds."""
 
@@ -55,6 +57,8 @@ class _PmtMonitorBase(DaxClient, Experiment, abc.ABC):
         assert isinstance(self.MAX_BUFFER_SIZE, int), 'Maximum buffer size must be of type int'
         assert self.MAX_BUFFER_SIZE > 0, 'Maximum buffer size must be greater than zero'
         assert self.DEFAULT_BUFFER_SIZE <= self.MAX_BUFFER_SIZE, 'Default buffer size greater than the max buffer size'
+        assert isinstance(self.DEFAULT_PRIORITY, int) or self.DEFAULT_PRIORITY is None, \
+            'Default priority must be of type int or None'
         assert isinstance(self.DEFAULT_APPLET_UPDATE_DELAY, float), 'Default applet update delay must be of type float'
         assert self.DEFAULT_APPLET_UPDATE_DELAY > 0.0, 'Default applet update delay must be greater than zero'
         assert self.CCB_TOOL_CLASS is None or issubclass(self.CCB_TOOL_CLASS, CcbToolBase), \
@@ -65,6 +69,9 @@ class _PmtMonitorBase(DaxClient, Experiment, abc.ABC):
         assert not is_kernel(self.host_cleanup), 'host_cleanup() can not be a kernel function'
         assert is_kernel(self._detect)
         assert is_kernel(self._count)
+
+        # Set default priority
+        self.set_default_scheduling(priority=self.DEFAULT_PRIORITY)
 
         # Obtain the PMT array
         self.pmt_array: typing.List[artiq.coredevice.edge_counter.EdgeCounter] = self.get_pmt_array()

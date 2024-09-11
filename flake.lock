@@ -3,15 +3,21 @@
     "artiq-comtools": {
       "inputs": {
         "flake-utils": "flake-utils",
-        "nixpkgs": ["artiqpkgs", "nixpkgs"],
-        "sipyco": ["artiqpkgs", "sipyco"]
+        "nixpkgs": [
+          "artiqpkgs",
+          "nixpkgs"
+        ],
+        "sipyco": [
+          "artiqpkgs",
+          "sipyco"
+        ]
       },
       "locked": {
-        "lastModified": 1717637438,
-        "narHash": "sha256-BXFidNm3Em8iChPGu1L0s2bY+f2yQ0VVid4MuOoTehw=",
+        "lastModified": 1720768567,
+        "narHash": "sha256-3VoK7o5MtHtbHLrc6Pv+eQWFtaz5Gd/YWyV5TD3c5Ss=",
         "owner": "m-labs",
         "repo": "artiq-comtools",
-        "rev": "78d27026efe76a13f7b4698a554f55811369ec4d",
+        "rev": "f93570d8f2ed5a3cfb3e1c16ab00f2540551e994",
         "type": "github"
       },
       "original": {
@@ -22,21 +28,26 @@
     },
     "artiq-stubs": {
       "inputs": {
-        "artiqpkgs": ["artiqpkgs"],
-        "flake8-artiq": ["flake8-artiq"],
-        "nixpkgs": ["nixpkgs"]
+        "artiqpkgs": [
+          "artiqpkgs"
+        ],
+        "flake8-artiq": [
+          "flake8-artiq"
+        ],
+        "nixpkgs": [
+          "nixpkgs"
+        ]
       },
       "locked": {
-        "lastModified": 1722288472,
-        "narHash": "sha256-KXyTCZNwXkMayGuOYLLIg8q/eCPC5W0pdcGQ0XKYoNY=",
-        "ref": "release-7",
-        "rev": "b3d818f61ffffc29226d4aa3845dece9941d61cd",
-        "revCount": 37,
+        "lastModified": 1724005907,
+        "narHash": "sha256-pinEcQOXrcRv0O8amYRHWJBbwckzC1SEcKwBisYdQpo=",
+        "ref": "refs/heads/master",
+        "rev": "4121b7d0f7ffb992818edbaf9c3235f25138357d",
+        "revCount": 51,
         "type": "git",
         "url": "https://gitlab.com/duke-artiq/artiq-stubs.git"
       },
       "original": {
-        "ref": "release-7",
         "type": "git",
         "url": "https://gitlab.com/duke-artiq/artiq-stubs.git"
       }
@@ -52,11 +63,11 @@
         "src-pythonparser": "src-pythonparser"
       },
       "locked": {
-        "lastModified": 1718252397,
-        "narHash": "sha256-LP1qGQOK6EcF/8W+0yyBAvRJVLFrjdwmc8/aFkBUKsM=",
+        "lastModified": 1724815337,
+        "narHash": "sha256-Bne1qFVHiZCHcRI5qdu5nv7fR7sd4MAObmtCe5NS4cc=",
         "ref": "release-8",
-        "rev": "69a48464c3df4ad592c3fc4bf04b40e55b4859cb",
-        "revCount": 8844,
+        "rev": "0ac9e77dc3bc803058d0473e423862d39d49d3f8",
+        "revCount": 8955,
         "type": "git",
         "url": "https://github.com/m-labs/artiq"
       },
@@ -123,14 +134,16 @@
     "flake8-artiq": {
       "inputs": {
         "flake-utils": "flake-utils_2",
-        "nixpkgs": ["nixpkgs"]
+        "nixpkgs": [
+          "nixpkgs"
+        ]
       },
       "locked": {
-        "lastModified": 1718374888,
-        "narHash": "sha256-D3lXgrKg0paJMOngkJDKF6xteDU7ojDIBZ/gFUiuQmg=",
+        "lastModified": 1722261486,
+        "narHash": "sha256-F+43turwuIdCcs8yu4rXCtSEE2ZDssFDEFex5+Uel4E=",
         "ref": "refs/heads/master",
-        "rev": "dfaf6f35a20b39b5308863887ce7923e389d69ff",
-        "revCount": 106,
+        "rev": "2888fa292a52ac6666590e1429786210cda04b18",
+        "revCount": 111,
         "type": "git",
         "url": "https://gitlab.com/duke-artiq/flake8-artiq.git"
       },
@@ -157,11 +170,11 @@
     },
     "nixpkgs": {
       "locked": {
-        "lastModified": 1717281328,
-        "narHash": "sha256-evZPzpf59oNcDUXxh2GHcxHkTEG4fjae2ytWP85jXRo=",
+        "lastModified": 1722987190,
+        "narHash": "sha256-68hmex5efCiM2aZlAAEcQgmFI4ZwWt8a80vOeB/5w3A=",
         "owner": "NixOS",
         "repo": "nixpkgs",
-        "rev": "b3b2b28c1daa04fe2ae47c21bb76fd226eac4ca1",
+        "rev": "21cc704b5e918c5fbf4f9fff22b4ac2681706d90",
         "type": "github"
       },
       "original": {
@@ -176,14 +189,23 @@
         "artiq-stubs": "artiq-stubs",
         "artiqpkgs": "artiqpkgs",
         "flake8-artiq": "flake8-artiq",
-        "nixpkgs": ["artiqpkgs", "nixpkgs"],
-        "sipyco": ["artiqpkgs", "sipyco"],
+        "nixpkgs": [
+          "artiqpkgs",
+          "nixpkgs"
+        ],
+        "sipyco": [
+          "artiqpkgs",
+          "sipyco"
+        ],
         "trap-dac-utils": "trap-dac-utils"
       }
     },
     "sipyco": {
       "inputs": {
-        "nixpkgs": ["artiqpkgs", "nixpkgs"]
+        "nixpkgs": [
+          "artiqpkgs",
+          "nixpkgs"
+        ]
       },
       "locked": {
         "lastModified": 1717637367,
@@ -202,11 +224,11 @@
     "src-migen": {
       "flake": false,
       "locked": {
-        "lastModified": 1715484909,
-        "narHash": "sha256-4DCHBUBfc/VA+7NW2Hr0+JP4NnKPru2uVJyZjCCk0Ws=",
+        "lastModified": 1721561053,
+        "narHash": "sha256-z3LRhNmKZrjr6rFD0yxtccSa/SWvFIYmb+G/D5d2Jd8=",
         "owner": "m-labs",
         "repo": "migen",
-        "rev": "4790bb577681a8c3a8d226bc196a4e5deb39e4df",
+        "rev": "9279e8623f8433bc4f23ac51e5e2331bfe544417",
         "type": "github"
       },
       "original": {
@@ -297,7 +319,9 @@
     "trap-dac-utils": {
       "inputs": {
         "flake-utils": "flake-utils_3",
-        "nixpkgs": ["nixpkgs"]
+        "nixpkgs": [
+          "nixpkgs"
+        ]
       },
       "locked": {
         "lastModified": 1718374915,

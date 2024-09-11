@@ -1,7 +1,6 @@
 name: dax
 channels:
-  - http://build-mblab.duckdns.org/conda-v7
-  - https://conda.m-labs.hk/artiq-legacy
+  - https://conda.m-labs.hk/artiq
   - conda-forge
 dependencies:
   # DAX dependencies
@@ -15,12 +14,15 @@ dependencies:
   - h5py
   - networkx
   - sortedcontainers
-  - artiq=7
+  - artiq=8
   - sipyco
-  - trap-dac-utils
   # Others
-  - python=3.9 # Match Python version of corresponding nixpkgs
-  - llvmlite<0.40.0 # Limit version, see https://gitlab.com/duke-artiq/dax/-/issues/144
+  - python=3.11 # Match Python version of corresponding nixpkgs
+  - llvmlite
   # Packages required for testing
   - pytest
   - pycodestyle
+  - pip
+  - git
+  - pip:
+    - git+https://gitlab.com/duke-artiq/trap-dac-utils.git

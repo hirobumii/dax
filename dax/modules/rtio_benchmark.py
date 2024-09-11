@@ -523,6 +523,9 @@ class RtioBenchmarkModule(DaxModule):
                     # Cutoff reached, stop testing
                     break
 
+        # RTIO sync
+        self.core.wait_until_mu(now_mu())
+
         # Erase DMA traces
         self.core_dma.erase(dma_name_on)
         self.core_dma.erase(dma_name_off)
@@ -678,6 +681,9 @@ class RtioBenchmarkModule(DaxModule):
 
             current_latency += latency_step
 
+        # RTIO sync
+        self.core.wait_until_mu(now_mu())
+
         # Store results
         self.set_dataset('no_underflow_count', no_underflow_count)
         self.set_dataset('underflow_flag', underflow_flag)
@@ -757,6 +763,9 @@ class RtioLoopBenchmarkModule(RtioBenchmarkModule):
             self.ttl_out.on()
             # Get the timestamp when the RTIO core detects the input event
             t_rtio = self.ttl_in.timestamp_mu(self.ttl_in.gate_rising(self.EDGE_DELAY))
+
+            # RTIO sync
+            self.core.wait_until_mu(now_mu())
 
             if t_rtio != -1:
                 # Loop connection was confirmed
@@ -847,6 +856,9 @@ class RtioLoopBenchmarkModule(RtioBenchmarkModule):
         finally:
             # Reset the core to clear the buffers
             self.core.reset()
+            # RTIO sync
+            delay(1 * ms)
+            self.core.wait_until_mu(now_mu())
 
         # Store values at a non-critical time
         self.set_dataset('num_events', num_events - 1)  # Minus one since last value was the last legal num_events
@@ -930,6 +942,9 @@ class RtioLoopBenchmarkModule(RtioBenchmarkModule):
             self.append_to_dataset('t_zero', t_zero)
             self.append_to_dataset('t_rtio', t_rtio)
             self.append_to_dataset('t_return', t_return)
+
+        # RTIO sync
+        self.core.wait_until_mu(now_mu())
 
     """Benchmark RTT RTIO-core-RTIO"""
 
@@ -1066,6 +1081,9 @@ class RtioLoopBenchmarkModule(RtioBenchmarkModule):
                     break
 
             current_latency += latency_step
+
+        # RTIO sync
+        self.core.wait_until_mu(now_mu())
 
         # Store results
         self.set_dataset('no_underflow_count', no_underflow_count)

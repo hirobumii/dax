@@ -29,7 +29,7 @@ def _load() -> typing.Optional[RepositoryInfo]:
         discovered_path = pygit2.discover_repository(os.getcwd())
         if discovered_path is not None:
             # Obtain the repository object
-            path = pathlib.Path()  # Use pathlib to normalize path
+            path = pathlib.Path(discovered_path).resolve()  # Use pathlib to normalize path
             repo = pygit2.Repository(path)
             commit = '' if repo.is_empty else str(repo.head.target.hex)
             # Check if the repository is dirty

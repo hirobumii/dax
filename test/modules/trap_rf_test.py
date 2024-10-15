@@ -156,7 +156,7 @@ class TrapRfTestCase(dax.sim.test_case.PeekTestCase):
     def test_re_ramp(self):
         self.env.dax_init()
 
-        def check():
+        def check(amp):
             self.assertAlmostEqual(self.peek(self.env.trap_rf._trap_rf, 'freq'), self.RESONANCE_FREQ, places=1)
             self.expect(self.env.trap_rf._trap_rf.cpld, f'att_{self.env.trap_rf._trap_rf.chip_select - 4}', 0 * dB)
             device_amp = 10 ** (self.env.trap_rf.dbm_to_db(amp) / 20)
@@ -167,9 +167,9 @@ class TrapRfTestCase(dax.sim.test_case.PeekTestCase):
         for amp in [-4.5, -60.8]:
             with self.subTest(amplitude=amp):
                 self.env.trap_rf.ramp(amp, self.RESONANCE_FREQ)
-                check()
+                check(amp)
                 self.env.trap_rf.re_ramp()
-                check()
+                check(amp)
 
     def test_dbm_db_conversion(self):
         self.env.dax_init()
@@ -194,11 +194,12 @@ class TrapRfTestCase(dax.sim.test_case.PeekTestCase):
 
     @unittest.skipUnless(CI_ENABLED, 'Not in a CI environment, skipping long test')
     def test_max_amplitude(self):
+        self.env.dax_init()
+
         for max_amp in [9.0, 9.9, -60.8, -5.6, 2.7]:  # Not using 10.0 as it will give an assertion error first!
             with self.subTest(max_amp=max_amp):
                 # Set max amp
                 self.env.trap_rf.update_max_amp(max_amp)
-                self.env.trap_rf.init()  # Needs initialization to pick up new configuration
                 # Test
                 with self.assertRaises(ValueError, msg='Did not raise for too high amplitude'):
                     self.env.trap_rf.ramp(max_amp + 0.01, self.RESONANCE_FREQ)
@@ -227,6 +228,22 @@ class TrapRfTestCase(dax.sim.test_case.PeekTestCase):
                 # Safety ramp down
                 self.env.trap_rf.safety_ramp_down()
                 self.assertFalse(self.env.trap_rf.is_enabled(), 'Trap RF enabled flag not set correctly')
+
+    @unittest.skipUnless(CI_ENABLED, 'Not in a CI environment, skipping long test')
+    def test_cache_poisioning(self):
+        self.env.dax_init()
+
+        for amp in [10.0, -4.5, -60.8, 5.6, -90.0]:
+            with self.subTest(amplitude=amp):
+                # Ramp up
+                self.env.trap_rf.ramp(-10.0, self.RESONANCE_FREQ)
+                # Poison cache
+                self.env.core_cache.put(self.env.trap_rf._cache_last_asf_key, [1])
+                # Ramp
+                with self.assertRaises(RuntimeError):
+                    self.env.trap_rf.ramp(amp, self.RESONANCE_FREQ)
+                # Safety ramp down
+                self.env.trap_rf.safety_ramp_down()
 
     def test_get_freq_fallback(self):
         with self.assertRaises(KeyError):

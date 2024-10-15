@@ -8,7 +8,7 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
     artiq-stubs = {
-      url = git+https://gitlab.com/duke-artiq/artiq-stubs.git;
+      url = git+https://gitlab.com/duke-artiq/artiq-stubs.git?ref=release-7;
       inputs.artiqpkgs.follows = "artiqpkgs";
       inputs.nixpkgs.follows = "nixpkgs";
       inputs.flake8-artiq.follows = "flake8-artiq";

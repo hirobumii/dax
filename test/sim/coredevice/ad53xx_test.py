@@ -3,7 +3,7 @@ import random
 import typing
 
 from artiq.experiment import *
-import artiq.coredevice.ad53xx  # type: ignore[import]
+import artiq.coredevice.ad53xx
 
 import dax.sim.test_case
 import dax.sim.coredevice.ad53xx
@@ -118,6 +118,11 @@ class AD53xxPeekTestCase(dax.sim.test_case.PeekTestCase):
             self.env.dut.load()
             self.expect_close(self.env.dut, f'gain_{c}', (g + 1) / 2 ** 16, places=7)
 
+    def test_load(self):
+        self._test_uninitialized()
+        self.env.dut.load()
+        self._test_uninitialized()
+
     def test_v_out(self):
         self._test_uninitialized()
         for _ in range(_NUM_SAMPLES):
@@ -164,7 +169,7 @@ class AD53xxPeekTestCase(dax.sim.test_case.PeekTestCase):
         self._test_uninitialized()
         self.env.dut.write_offset_dacs_mu(0)  # Should apply immediately
         for i in range(self._NUM_CHANNELS):
-            self.expect_close(self.env.dut, f'v_out_{i}', 0.0, places=7)
+            self.expect(self.env.dut, f'v_out_{i}', 'x')
 
 
 class CompileTestCase(compile_testcase.CoredeviceCompileTestCase):

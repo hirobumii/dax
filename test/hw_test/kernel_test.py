@@ -1,4 +1,5 @@
 import unittest
+import typing
 import numpy as np
 
 from artiq.experiment import *
@@ -45,6 +46,11 @@ class _ContextExperiment(HasEnvironment):
 
 
 class _CompilerSupportExperiment(HasEnvironment):
+
+    RPC_TUPLE_VALUE = (-1, 1 << 33, 1.0, 'foo')
+    RPC_LIST_VALUE = [1, 4, 7, 9]
+    RPC_TUPLE_LIST_VALUE = (*RPC_TUPLE_VALUE, RPC_LIST_VALUE)
+
     def build(self):
         self.setattr_device('core')
 
@@ -100,6 +106,46 @@ class _CompilerSupportExperiment(HasEnvironment):
         return acc
 
     @kernel
+    def rpc_tuple_test(self):
+        i32, i64, f, s = self._rpc_get_tuple()
+        i32_ref, i64_ref, f_ref, s_ref = self.RPC_TUPLE_VALUE
+        assert i32 == i32_ref
+        assert i64 == i64_ref
+        assert f == f_ref
+        assert s == s_ref
+
+    @rpc
+    def _rpc_get_tuple(self) -> TTuple([TInt32, TInt64, TFloat, TStr]):  # type: ignore[valid-type]
+        return self.RPC_TUPLE_VALUE
+
+    @kernel
+    def rpc_list_test(self):
+        rpc_list = self._rpc_get_list()
+        assert len(rpc_list) == len(self.RPC_LIST_VALUE)
+        for i in range(len(rpc_list)):
+            assert rpc_list[i] == self.RPC_LIST_VALUE[i]
+
+    @rpc
+    def _rpc_get_list(self) -> TList(TInt32):  # type: ignore[valid-type]
+        return self.RPC_LIST_VALUE
+
+    @kernel
+    def rpc_tuple_list_test(self):
+        i32, i64, f, s, rpc_list = self._rpc_get_tuple_list()
+        i32_ref, i64_ref, f_ref, s_ref, rpc_list = self.RPC_TUPLE_LIST_VALUE
+        assert i32 == i32_ref
+        assert i64 == i64_ref
+        assert f == f_ref
+        assert s == s_ref
+        assert len(rpc_list) == len(self.RPC_LIST_VALUE)
+        for i in range(len(rpc_list)):
+            assert rpc_list[i] == self.RPC_LIST_VALUE[i]
+
+    @rpc
+    def _rpc_get_tuple_list(self) -> TTuple([TInt32, TInt64, TFloat, TStr, TList(TInt32)]):  # type: ignore[valid-type]
+        return self.RPC_TUPLE_LIST_VALUE
+
+    @kernel
     def not_implemented_error_test(self):
         raise NotImplementedError
 
@@ -109,6 +155,27 @@ class _CompilerSupportExperiment(HasEnvironment):
         with parallel:
             delay_mu(-100)
         return now_mu() - t  # Should be 0
+
+
+class _DMAExperiment(HasEnvironment):
+
+    core: typing.Any
+    core_dma: typing.Any
+
+    def build(self):
+        self.setattr_device('core')
+        self.setattr_device('core_dma')
+
+    @kernel
+    def record_erase_test(self, key: TStr = 'dma_record_erase_test') -> TNone:
+        # Record
+        with self.core_dma.record(key):
+            delay(1 * ms)
+
+        # Erase
+        self.core_dma.erase(key)
+        # Erase same key again (does not raise)
+        self.core_dma.erase(key)
 
 
 class _DaxSystemExperiment(DaxSystem):
@@ -203,6 +270,18 @@ class ArtiqKernelTestCase(test.hw_test.HardwareTestCase):
         acc = env.array_test(arr, adder)
         self.assertEqual(acc, sum(arr) + len(arr) * adder)
 
+    def test_rpc_tuple(self):
+        env = self.construct_env(_CompilerSupportExperiment)
+        env.rpc_tuple_test()
+
+    def test_rpc_list(self):
+        env = self.construct_env(_CompilerSupportExperiment)
+        env.rpc_list_test()
+
+    def test_rpc_tuple_list(self):
+        env = self.construct_env(_CompilerSupportExperiment)
+        env.rpc_tuple_list_test()
+
     def test_not_implemented_error(self):
         env = self.construct_env(_CompilerSupportExperiment)
         with self.assertRaises(CompileError, msg='NotImplementedError does not result in a compile error'):
@@ -212,6 +291,10 @@ class ArtiqKernelTestCase(test.hw_test.HardwareTestCase):
         env = self.construct_env(_CompilerSupportExperiment)
         t = env.negative_delay_parallel_test()
         self.assertEqual(t, 0)
+
+    def test_dma_record_erase(self):
+        env = self.construct_env(_DMAExperiment)
+        env.record_erase_test()
 
     def test_get_system_key_kernel(self):
         env = self.construct_env(_DaxSystemExperiment)

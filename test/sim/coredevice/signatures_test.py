@@ -1,19 +1,19 @@
 import unittest
 import inspect
 
-import artiq.coredevice.ad53xx  # type: ignore[import]
-import artiq.coredevice.ad9910  # type: ignore[import]
-import artiq.coredevice.ad9912  # type: ignore[import]
-import artiq.coredevice.cache  # type: ignore[import]
+import artiq.coredevice.ad53xx
+import artiq.coredevice.ad9910
+import artiq.coredevice.ad9912
+import artiq.coredevice.cache
 import artiq.coredevice.comm_kernel
 import artiq.coredevice.core
-import artiq.coredevice.dma  # type: ignore[import]
+import artiq.coredevice.dma
 import artiq.coredevice.edge_counter
-import artiq.coredevice.phaser  # type: ignore[import]
+import artiq.coredevice.phaser
 import artiq.coredevice.spi2
 import artiq.coredevice.ttl
 import artiq.coredevice.urukul
-import artiq.coredevice.zotino  # type: ignore[import]
+import artiq.coredevice.zotino
 
 import dax.sim.coredevice.ad53xx
 import dax.sim.coredevice.ad9910

@@ -419,6 +419,14 @@ def _start_moninj_service(*, port: int = dax.util.moninj.MonInjDummyService.DEFA
 
     If the MonInj dummy service was already started, it will exit silently.
     The current Python interpreter is used for the subprocess.
+
+    Sometimes this functions seems to raise ``OSError: [Errno 24] Too many open files`` errors.
+    Processes have a limit on the number of open files, and when that limit is reached, this error occurs.
+    It is possible to solve this issue by increasing the limit for the number of files that can be opened.
+    On Linux, ``ulimit -n`` will show the number of open files limit and by using something like ``ulimit -n 2048`` the
+    limit can be changed.
+
+    :param port: The port to start the MonInj dummy service on
     """
     import subprocess
     import sys

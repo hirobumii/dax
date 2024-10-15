@@ -2,10 +2,11 @@ import typing
 import numpy as np
 
 from dax.experiment import *
+from dax.interfaces.detection import DetectionInterface
 from dax.modules.hist_context import HistogramAnalyzer
 from dax.util.ccb import get_ccb_tool
 
-__all__ = ['CoolContext', 'CoolContextError']
+__all__ = ['CoolContextError', 'CoolContext', 'CoolContextCounter']
 
 
 class CoolContextError(RuntimeError):
@@ -189,7 +190,7 @@ class CoolContext(DaxModule):
 
             # Calculate count mean and standard deviation per histogram
             mean_stdev_counts = np.asarray([HistogramAnalyzer.histogram_to_mean_stdev_count(h) for h in histograms],
-                                           dtype=np.float_)
+                                           dtype=np.float64)
             # Transpose data and unpack
             mean_counts, stdev_counts = mean_stdev_counts.transpose()
             # Append results to count mean and standard deviation plotting datasets
@@ -276,3 +277,127 @@ class CoolContext(DaxModule):
         This function can only be called after the module is initialized.
         """
         self._ccb.disable_applet_group(self._plot_group)
+
+
+class CoolContextCounter(CoolContext):
+    """Like :class:`CoolContext`, but with counters for the number of times the cool counts fall below a threshold.
+
+    This cool context tracks how many times cool counts fall below a configured threshold on a per-channel basis.
+    That information can be used to detect ion loss.
+    The counting mechanism used in this context is capable of running in the kernel for fast decision making.
+
+    Note that this context requires a :class:`DetectionInterface` in your system.
+    """
+
+    COUNT_THRESHOLD_KEY: typing.ClassVar[str] = 'count_threshold'
+    """Key for the default count threshold."""
+    DEFAULT_COUNT_THRESHOLD: typing.ClassVar[int] = 2
+    """Default count threshold if the system dataset does not exist."""
+
+    _auto_reset: bool
+    _cool_count_threshold: np.int32
+    _counter: typing.List[np.int32]
+
+    def build(self, *args: typing.Any, auto_reset: bool = True, **kwargs: typing.Any) -> None:
+        """Build the cool context counter module.
+
+        :param args: Positional arguments forwarded to :func:`CoolContext.build`
+        :param auto_reset: Call :func:`reset_counters` each time :func:`open` is called
+        :param args: Keyword arguments forwarded to :func:`CoolContext.build`
+        """
+        assert isinstance(auto_reset, bool)
+
+        # Call super
+        super().build(*args, **kwargs)
+        # Store attributes
+        self._auto_reset = auto_reset
+        self.update_kernel_invariants('_auto_reset')
+
+    def init(self) -> None:
+        # Call super
+        super().init()
+        # Get system datasets
+        self._cool_count_threshold = self.get_dataset_sys(self.COUNT_THRESHOLD_KEY, self.DEFAULT_COUNT_THRESHOLD)
+        self.update_kernel_invariants('_cool_count_threshold')
+
+    def post_init(self) -> None:
+        # Call super
+        super().post_init()
+        # Allocate memory for counts
+        detection = self.registry.find_interface(DetectionInterface)  # type: ignore[misc]
+        self._counter = [0] * len(detection.get_pmt_array())
+
+    @rpc(flags={'async'})
+    def _super_append(self, data):  # type: (typing.Sequence[int]) -> None
+        super().append(data)
+
+    @portable
+    def append(self, data: TList(TInt32), cool_count_threshold: TInt32 = -1) -> TNone:  # type: ignore[valid-type]
+        """Append PMT data to the histogram.
+
+        This function will offload data to the host using an async RPC call and track if any cool counts are below the
+        cool count threshold.
+
+        See also :func:`CoolContext.append`.
+
+        :param data: A list of ints representing the PMT counts (i.e. integers) of different ions
+        :param cool_count_threshold: The cool count threshold (any value <0 to use the default cool count threshold)
+        :raises CoolContextError: Raised if called outside the cool context
+        """
+        # Call super
+        self._super_append(data)
+
+        # Handle default count threshold
+        if cool_count_threshold < 0:
+            cool_count_threshold = self._cool_count_threshold
+        # Do count thresholding
+        for i in range(len(data)):
+            if data[i] < cool_count_threshold:
+                self._counter[i] += 1
+
+    @rpc(flags={'async'})
+    def _super_open(self):  # type: () -> None
+        super().open()
+
+    @portable
+    def open(self):  # type: () -> None
+        # Call super
+        self._super_open()
+        if self._auto_reset:
+            # Reset counters
+            self.reset_counters()
+
+    @portable
+    def reset_counters(self):  # type: () -> None
+        """Reset the cool threshold violation counters.
+
+        This function is called automatically in :func:`open` if auto-reset is enabled.
+        """
+        for i in range(len(self._counter)):
+            self._counter[i] = 0
+
+    @portable
+    def get_num_lost_ions(self, counter_threshold: TInt32 = 1) -> TInt32:
+        """Get the number of lost ions based on the current counters and the given threshold.
+
+        Detect ion loss by checking how many counters has a value greater or equal to the given threshold.
+
+        This context does not track how many times cooling data was provided. Hence, it does not know what fraction of
+        cooling counts did not meet the cool count threshold. Instead, we expect the user to have knowledge of how many
+        times cooling data was provided, and how many cool count threshold violations are considered too much.
+
+        This function can be called after :func:`close` and/or after each :func:`append` call.
+
+        :param counter_threshold: The counter threshold
+        :return: The number of counters that are >= than the given counter threshold (i.e. number of lost ions)
+        """
+        # Initialze the number of lost ions to zero
+        num_lost_ions = 0
+
+        for c in self._counter:
+            if c >= counter_threshold:
+                # A counter registered too many cool count threshold violations than allowed, ion was lost
+                num_lost_ions += 1
+
+        # Return number of lost ions
+        return num_lost_ions

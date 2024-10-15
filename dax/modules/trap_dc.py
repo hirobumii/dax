@@ -12,8 +12,8 @@ from trap_dac_utils.reader import BaseReader
 from trap_dac_utils.schemas import LINEAR_COMBO, SMART_DMA
 from trap_dac_utils.types import LABEL_FIELD, LINE_T, SpecialCharacter, SOLUTION_T, MAP_T, CONFIG_T
 
-import artiq.coredevice.zotino  # type: ignore[import]
-import artiq.coredevice.ad53xx  # type: ignore[import]
+import artiq.coredevice.zotino
+import artiq.coredevice.ad53xx
 
 """Zotino Path and Line types"""
 _ZOTINO_KEY_T = typing.List[float]
@@ -798,14 +798,11 @@ class TrapDcModule(DaxModule):
 
     @kernel
     def erase_dma(self, name: TStr):
-        """Erase a dma trace from the dma cache.
+        """Erase a DMA trace.
 
-        :param name: Name of dma trace to erase
+        :param name: Name of DMA trace to erase
         """
-        try:
-            self.core_dma.erase(name)
-        except Exception:
-            self.logger.warn("Data not found for %s when erasing", name)
+        self.core_dma.erase(name)  # Does not raise if the name does not exist
 
     @kernel
     def get_dma_handle(self,

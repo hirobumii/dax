@@ -609,7 +609,7 @@ class DaxDataStoreInfluxDbTestCase(unittest.TestCase):
         test_data = [
             ('k', np.int32(3)),
             ('k', np.int64(99999999)),
-            ('k', np.float_(5)),
+            ('k', np.float64(5)),
         ]
 
         for count, (k, v) in enumerate(test_data, 1):
@@ -631,7 +631,7 @@ class DaxDataStoreInfluxDbTestCase(unittest.TestCase):
             ('k', 44.4, 3),
             ('k', np.int32(4), 3),
             ('k', np.int64(4), 3),
-            ('k', np.float_(44.4), 3),
+            ('k', np.float64(44.4), 3),
             ('k', 'foo', -99),  # Negative indices are valid, though this is not specifically intended behavior
         ]
 
@@ -670,7 +670,7 @@ class DaxDataStoreInfluxDbTestCase(unittest.TestCase):
             ('k', 4, 1.1),  # Wrong index type
             ('k', 4, 1.0),  # Wrong index type
             ('k', 4, 4.0),  # Wrong index type
-            ('k', 4, np.float_(4)),  # Wrong index type
+            ('k', 4, np.float64(4)),  # Wrong index type
             ('k', 'foo', ((4, 5), (6, 7))),  # Multi-dimensional slicing not supported by influx
         ]
 

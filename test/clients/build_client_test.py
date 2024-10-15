@@ -77,6 +77,7 @@ class BuildClientTestCase(unittest.TestCase):
         (dax.clients.introspect.Introspect, {}, True),
         (dax.clients.pmt_monitor.PmtMonitor, {}, True),
         (dax.clients.pmt_monitor.MultiPmtMonitor, {}, True),
+        (dax.clients.pmt_monitor.HistogramPmtMonitor, {}, True),
         (dax.clients.program.ProgramClient, {'file': ''}, False),
         (dax.clients.pygsti.RandomizedBenchmarkingSQ, {'Protocol type': 'DirectRB', 'Max depth': '1'}, False),
         (dax.clients.pygsti.GateSetTomographySQ, {'Max depth': '1'}, False),

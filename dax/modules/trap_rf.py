@@ -6,7 +6,7 @@ import time
 from dax.experiment import *
 from dax.util.units import freq_to_str, time_to_str
 
-import artiq.coredevice.ad9910  # type: ignore[import]
+import artiq.coredevice.ad9910
 
 __all__ = ['TrapRfModule']
 
@@ -50,7 +50,12 @@ class TrapRfModule(DaxModule):
     _MIN_AMP: float = -91.0 * dB
     """Constant for minimum amplitude in the dynamic range of the device."""
     _ATT_MU: int = 0xff
-    """Constant attenuation value in machine units (att is fixed such that we can do conversion between dB and dBm)."""
+    """Constant attenuation value in machine units (att is fixed such that we can do conversion between dB and dBm).
+    Note that ``0xff`` means attenuation is zero, which means that the LPF function of the attenuator is also disabled.
+    Hence, the output signal has maximum amplitude but will contain harmonic noise from the DDS.
+    Normally that is not an issue since the output signal often goes through an external attenuator and a trap resonator
+    which both will act as filters and remove the harmonic noise. If this is an issue, please adjust accordingly.
+    """
     _RAMP_STEP_PERIOD: float = 1.0 * ms
     """Ramp step period (i.e. delay between two ramp steps)."""
     _DEFAULT_RAMP_COMPRESSION: bool = False
@@ -60,6 +65,7 @@ class TrapRfModule(DaxModule):
     _default_resonance_diff: float
     _default_ramp_slope: float
     _ramp_cutoff: float
+    _cache_last_asf_key: str
     _trap_rf: artiq.coredevice.ad9910.AD9910
     _system: DaxSystem
     _resonance_freq: float
@@ -88,20 +94,22 @@ class TrapRfModule(DaxModule):
         assert isinstance(default_ramp_slope, float)
         assert default_ramp_slope > 0 * Hz
         assert isinstance(ramp_cutoff, float)
-        assert ramp_cutoff <= 0.0 * dB, 'Ramp cutoff cannot be greater than 0 dB'
+        assert self._MIN_AMP <= ramp_cutoff <= 0.0 * dB, 'Ramp cutoff must be between min amp and 0 dB'
 
         # Check class variables
         assert self._MAX_AMP <= 0.0 * dB, 'Maximum amplitude cannot be more than 0 dB'
         assert self._MIN_AMP < self._MAX_AMP, 'Minimum amplitude must be less than the maximum amplitude'
         assert 0x00 <= self._ATT_MU <= 0xff, 'Invalid attenuation value'
         assert self._RAMP_STEP_PERIOD >= 1.0 * ms, 'Ramp step period cannot be too small (it provides slack)'
-        self.update_kernel_invariants('_CACHE_LAST_ASF_KEY', '_ATT_MU', '_RAMP_STEP_PERIOD')
+        self.update_kernel_invariants('_ATT_MU', '_RAMP_STEP_PERIOD')
 
         # Store attributes
         self._default_resonance_freq = default_resonance_freq
         self._default_resonance_diff = default_resonance_diff
         self._default_ramp_slope = default_ramp_slope
         self._ramp_cutoff = ramp_cutoff
+        self._cache_last_asf_key = self.get_system_key(self._CACHE_LAST_ASF_KEY)
+        self.update_kernel_invariants('_cache_last_asf_key')
 
         # Trap RF device
         self._trap_rf = self.get_device(key, artiq.coredevice.ad9910.AD9910)
@@ -170,7 +178,8 @@ class TrapRfModule(DaxModule):
         self.logger.debug(f'Ramp trap RF, target amplitude: {amp} dB')
 
         # Get last ASF from cache
-        last_asf = self.core_cache.get(self._CACHE_LAST_ASF_KEY)
+        last_asf = self.core_cache.get(self._cache_last_asf_key)
+        self.logger.debug(f"Ramp trap RF, cached last asf: {last_asf}")
 
         # Check if the system was just booted
         boot: bool = len(last_asf) == 0
@@ -193,7 +202,7 @@ class TrapRfModule(DaxModule):
         assert num_steps >= 2, 'Number of steps must be at least 2'
 
         # Create the steps in dB
-        amp_list = np.linspace(init_amp, amp, num=num_steps, endpoint=True, dtype=float)
+        amp_list = np.linspace(init_amp, amp, num=num_steps, endpoint=True, dtype=np.float64)
 
         # Apply the cutoff (ramp not required below cutoff)
         amp_filter = amp_list >= self._ramp_cutoff
@@ -208,7 +217,7 @@ class TrapRfModule(DaxModule):
         amp_scale_list = np.power(10.0, (amp_list / 20))  # type: ignore
         assert isinstance(amp_scale_list, np.ndarray)  # To help the type checker
         assert amp_scale_list.max() <= 1.0, 'Amplitude scale cannot be greater than 1.0'
-        assert amp_scale_list.max() >= 0.0, 'Amplitude scale cannot be less than 0.0'
+        assert amp_scale_list.min() >= 0.0, 'Amplitude scale cannot be less than 0.0'
 
         # Transform amplitudes to machine units (ASF)
         asf_list = np.vectorize(self._trap_rf.amplitude_to_asf)(amp_scale_list)
@@ -216,7 +225,7 @@ class TrapRfModule(DaxModule):
             # Compress the list of values for efficiency, potentially speeds up ramping by removing values
             asf_list = np.asarray([k for k, _ in itertools.groupby(asf_list)], dtype=np.int32)
             assert len(asf_list) > 0, 'Length of the asf list cannot be zero'
-        if init_amp >= self._ramp_cutoff and asf_list[0] != last_asf:
+        if init_amp >= self._ramp_cutoff and asf_list[0] != last_asf[0]:
             raise RuntimeError('First ASF of ramp does not match last cached value, '
                                'use safety ramp down to return to a consistent state')
 
@@ -247,10 +256,10 @@ class TrapRfModule(DaxModule):
             # Set attenuation to desired value
             self._trap_rf.set_att_mu(self._ATT_MU)
             # Store minimum amplitude in cache
-            self.core_cache.put(self._CACHE_LAST_ASF_KEY, [0])
+            self.core_cache.put(self._cache_last_asf_key, [0])
 
         # Extract cached value
-        last_asf = self.core_cache.get(self._CACHE_LAST_ASF_KEY)
+        last_asf = self.core_cache.get(self._cache_last_asf_key)
         if len(last_asf) == 0:
             raise IndexError('Trap RF last ASF cache line was empty for unknown reason, aborting for safety')
 
@@ -305,7 +314,7 @@ class TrapRfModule(DaxModule):
         """
 
         # Get last ASF from cache
-        last_asf = self.core_cache.get(self._CACHE_LAST_ASF_KEY)
+        last_asf = self.core_cache.get(self._cache_last_asf_key)
 
         # Check if the system was just booted
         boot: bool = len(last_asf) == 0
@@ -442,7 +451,7 @@ class TrapRfModule(DaxModule):
         """
         if not self._system.dax_sim_enabled:
             # Check if the system was just booted
-            last_asf = self.core_cache.get(self._CACHE_LAST_ASF_KEY)
+            last_asf = self.core_cache.get(self._cache_last_asf_key)
             if len(last_asf) == 0:
                 # Device was just booted, trap RF is off
                 return False
@@ -519,6 +528,7 @@ class TrapRfModule(DaxModule):
         """
         assert isinstance(freq, float)
         assert freq > 0.0 * Hz
+        self._resonance_freq = freq
         self.set_dataset_sys(self._RESONANCE_FREQ_KEY, freq)
 
     @host_only
@@ -529,6 +539,7 @@ class TrapRfModule(DaxModule):
         """
         assert isinstance(diff, float)
         assert diff > 0.0 * Hz
+        self._resonance_diff = diff
         self.set_dataset_sys(self._RESONANCE_DIFF_KEY, diff)
 
     @host_only
@@ -540,6 +551,7 @@ class TrapRfModule(DaxModule):
         assert isinstance(amp, float)
         amp = self.dbm_to_db(amp)
         assert self._MIN_AMP <= amp <= self._MAX_AMP
+        self._max_amp = amp
         self.set_dataset_sys(self._MAX_AMP_KEY, amp)
 
     @host_only
@@ -550,6 +562,7 @@ class TrapRfModule(DaxModule):
         """
         assert isinstance(slope, float)
         assert slope > 0.0 * dB
+        self._ramp_slope = slope
         self.set_dataset_sys(self._RAMP_SLOPE_KEY, slope)
 
     @host_only
@@ -561,4 +574,5 @@ class TrapRfModule(DaxModule):
         :param compression: Flag to enable or disable ramp compression
         """
         assert isinstance(compression, bool)
+        self._ramp_compression = compression
         self.set_dataset_sys(self._RAMP_COMPRESSION_KEY, compression)

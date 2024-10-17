@@ -12,6 +12,7 @@ import sortedcontainers
 
 import artiq.language.core
 from artiq.language.units import ns
+from artiq.language.types import TNone
 
 from dax.sim.device import DaxSimDevice
 from dax import __version__ as _dax_version
@@ -165,7 +166,7 @@ class Signal(abc.ABC):
 
     @abc.abstractmethod
     def push(self, value: typing.Any, *,  # pragma: no cover
-             time: typing.Optional[_T_T] = None, offset: _O_T = 0) -> None:
+             time: typing.Optional[_T_T] = None, offset: _O_T = 0) -> TNone:
         """Push an event to this signal (i.e. change the value of this signal at the given time).
 
         Values are automatically normalized before inserted into the signal manager (see :func:`normalize`).
@@ -373,7 +374,7 @@ class ConstantSignal(Signal):
         self._init = None if init is None else self.normalize(init)
 
     def push(self, value: typing.Any, *,
-             time: typing.Optional[_T_T] = None, offset: _O_T = 0) -> None:
+             time: typing.Optional[_T_T] = None, offset: _O_T = 0) -> TNone:
         self.normalize(value)  # Do normalization (for exceptions) before dropping the event
 
     def pull(self, *,
@@ -400,7 +401,7 @@ class NullSignal(ConstantSignal):
             self.push(init, time=np.int64(0))
 
     def push(self, value: typing.Any, *,
-             time: typing.Optional[_T_T] = None, offset: _O_T = 0) -> None:
+             time: typing.Optional[_T_T] = None, offset: _O_T = 0) -> TNone:
         self._update_horizon(_get_timestamp(time, offset))
         super(NullSignal, self).push(value, time=time, offset=offset)
 
@@ -466,7 +467,7 @@ class VcdSignal(ConstantSignal):
         self._vcd = vcd_.register_var(scope.key, name, var_type=self._VCD_TYPE[type_], size=size, init=init)
 
     def push(self, value: typing.Any, *,
-             time: typing.Optional[_T_T] = None, offset: _O_T = 0) -> None:
+             time: typing.Optional[_T_T] = None, offset: _O_T = 0) -> TNone:
         # Add event
         self._events.append((_get_timestamp(time, offset), self, self.normalize(value)))
 
@@ -602,7 +603,7 @@ class PeekSignal(Signal):
             self.push(init, time=np.int64(0))
 
     def push(self, value: typing.Any, *,
-             time: typing.Optional[_T_T] = None, offset: _O_T = 0) -> None:
+             time: typing.Optional[_T_T] = None, offset: _O_T = 0) -> TNone:
         # Normalize value and add value to the event buffer
         # An existing value at the same timestamp will be overwritten, just as the ARTIQ RTIO system does
         self._events[_get_timestamp(time, offset)] = self.normalize(value)

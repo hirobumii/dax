@@ -337,7 +337,10 @@ class Core(BaseCore):
         if self._compiler is not None:
             _logger.debug('Compiling kernel...')
             result = self._compiler.compile(function, args, kwargs, *args_, **kwargs_)
-            _, kernel_library, _, _, _ = result
+            if ARTIQ_MAJOR_VERSION >= 8:
+                _, kernel_library, _, _, _ = result
+            else:  # pragma: no cover
+                _, kernel_library, _, _ = result  # type: ignore[misc]
             _logger.debug(f'Kernel size: {len(kernel_library)} bytes')
             return result
         else:

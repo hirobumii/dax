@@ -7,7 +7,6 @@ stages:
   - deploy
 
 test_nix:
-  allow_failure: true
   extends: .nix_flake_env
   stage: test
   coverage: '/^TOTAL.+?(\d+\.\d+\%)$/'
@@ -23,7 +22,6 @@ test_nix:
     - coverage report
 
 build_nix:
-  allow_failure: true
   extends: .nix_flake_env
   stage: test
   variables:
@@ -33,7 +31,6 @@ build_nix:
     - nix build .#dax
 
 test_nix_legacy:
-  allow_failure: true
   extends: .nix_env
   stage: test
   variables:
@@ -49,7 +46,7 @@ test_nix_legacy:
 test_conda:
   extends: .conda_env
   stage: test
-  allow_failure: true
+  allow_failure: false
   variables:
     CONDA_ENV_FILE: "test/environment.yml"
   script:
@@ -57,7 +54,7 @@ test_conda:
     - python3 --version
     - pytest -v -rs
 
-.test_hardware:
+test_hardware:
   extends: .nix_flake_env
   stage: test
   tags:

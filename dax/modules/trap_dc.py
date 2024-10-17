@@ -8,6 +8,7 @@ import numpy as np
 import warnings
 
 from dax.experiment import *
+from dax.util.artiq_version import ARTIQ_MAJOR_VERSION
 from trap_dac_utils.reader import BaseReader
 from trap_dac_utils.schemas import LINEAR_COMBO, SMART_DMA
 from trap_dac_utils.types import LABEL_FIELD, LINE_T, SpecialCharacter, SOLUTION_T, MAP_T, CONFIG_T
@@ -84,6 +85,22 @@ class _SolutionAttrs:
 
 _SMART_DMA_CONFIG_T = typing.Dict[str, _SolutionAttrs]
 
+if typing.TYPE_CHECKING:
+    _DMA_HANDLE_H_T = typing.Tuple
+    _DMA_HANDLE_K_T = _DMA_HANDLE_H_T
+    _PLACEHOLDER_HANDLE: _DMA_HANDLE_H_T = tuple()
+else:
+    if ARTIQ_MAJOR_VERSION >= 8:
+        # Handle type for host (Python) code
+        _DMA_HANDLE_H_T = typing.Tuple[np.int32, np.int64, np.int32, bool]
+        # Handle type for kernels
+        _DMA_HANDLE_K_T = TTuple([TInt32, TInt64, TInt32, TBool])
+        _PLACEHOLDER_HANDLE: _DMA_HANDLE_H_T = (np.int32(-1), np.int64(-1), np.int32(-1), False)
+    else:
+        _DMA_HANDLE_H_T = typing.Tuple[np.int32, np.int64, np.int32]
+        _DMA_HANDLE_K_T = TTuple([TInt32, TInt64, TInt32])
+        _PLACEHOLDER_HANDLE: _DMA_HANDLE_H_T = (np.int32(-1), np.int64(-1), np.int32(-1))
+
 
 class SmartDma(DaxModule):
     """A module to represent smart DMA configuration files
@@ -98,8 +115,8 @@ class SmartDma(DaxModule):
 
     _incoming_dma_dict: typing.Dict[str, typing.Any]
     _keys: typing.List[str]
-    _handles: typing.List[typing.Tuple[np.int32, np.int64, np.int32]]
-    _handle_map: typing.Dict[str, typing.Tuple[np.int32, np.int64, np.int32]]
+    _handles: typing.List[_DMA_HANDLE_H_T]
+    _handle_map: typing.Dict[str, _DMA_HANDLE_H_T]
 
     _names: typing.Sequence[str]
     _dma_keys: typing.Sequence[str]
@@ -138,7 +155,7 @@ class SmartDma(DaxModule):
         self._record_names = []
         # Pre-calculated array sizing with placeholders
         self._keys = [""] * len(self._names)
-        self._handles = [(np.int32(-1), np.int64(-1), np.int32(-1))] * len(self._keys)
+        self._handles = [_PLACEHOLDER_HANDLE] * len(self._keys)
         self._powercycle = self.get_system_key("powercycle")
         self.update_kernel_invariants('_powercycle')
 
@@ -252,8 +269,8 @@ class SmartDma(DaxModule):
         self._incoming_dma_dict = {}
 
     @kernel
-    def get_dma_handle(self,
-                       key: TStr) -> TTuple([TInt32, TInt64, TInt32]):  # type: ignore[valid-type]
+    def get_dma_handle(self,  # noqa: ATQ302
+                       key: TStr) -> _DMA_HANDLE_K_T:
         """Get the DMA handle associated with the name of the recording
 
         :param key: Unique key of the recording
@@ -265,7 +282,7 @@ class SmartDma(DaxModule):
         return self._trap_dc.get_dma_handle(key)
 
     @host_only
-    def get_dma_handle_host(self, key: str) -> typing.Tuple[np.int32, np.int64, np.int32]:
+    def get_dma_handle_host(self, key: str) -> _DMA_HANDLE_H_T:
         """A method to return the handles retrieved during post init
 
         :param key: Unique key of the recording
@@ -813,8 +830,8 @@ class TrapDcModule(DaxModule):
         self.core_dma.erase(name)  # Does not raise if the name does not exist
 
     @kernel
-    def get_dma_handle(self,
-                       key: TStr) -> TTuple([TInt32, TInt64, TInt32]):  # type: ignore[valid-type]
+    def get_dma_handle(self,  # noqa: ATQ302
+                       key: TStr) -> _DMA_HANDLE_K_T:
         """Get the DMA handle associated with the name of the recording
 
         :param key: Unique key of the recording
@@ -822,7 +839,7 @@ class TrapDcModule(DaxModule):
         :return: Handle used to playback the DMA Recording
         """
 
-        return self.core_dma.get_handle(key)
+        return self.core_dma.get_handle(key)  # type: ignore[no-any-return]
 
     @kernel
     def shuttle_dma(self, key: TStr):
@@ -833,7 +850,7 @@ class TrapDcModule(DaxModule):
         self.core_dma.playback(key)
 
     @kernel
-    def shuttle_dma_handle(self, handle: TTuple([TInt32, TInt64, TInt32])):  # type: ignore[valid-type]
+    def shuttle_dma_handle(self, handle: _DMA_HANDLE_K_T):  # noqa: ATQ301
         """Play back a DMA recording specified by the handle
 
         :param handle: The handle of the DMA recording to directly play back

@@ -143,7 +143,7 @@ class RtioBenchmarkLatencyCoreRtio(DaxClient, Experiment):
         # Arguments
         time_kwargs = {'unit': 'ns', 'scale': 1, 'step': 1, 'ndecimals': 0}
         number_kwargs = {'scale': 1, 'step': 1, 'ndecimals': 0}
-        self.setattr_argument('latency_min', NumberValue(500, min=1, **time_kwargs))
+        self.setattr_argument('latency_min', NumberValue(250, min=1, **time_kwargs))
         self.setattr_argument('latency_max', NumberValue(2000, min=1, **time_kwargs))
         self.setattr_argument('latency_step', NumberValue(10, min=1, **time_kwargs))
         self.setattr_argument('num_samples', NumberValue(5, min=1, **number_kwargs))

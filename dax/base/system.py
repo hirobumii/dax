@@ -1655,18 +1655,23 @@ class DaxDataStoreInfluxDb(DaxDataStore):
             if value.size:
                 # If the array is not empty, write a list of points
                 if value.ndim > 1:  # This if-else statement contains some redundant code, required to make mypy pass
-                    points = [self._make_point(key, v, i) for i, v in np.ndenumerate(value)]
+                    points = [self._make_point(key, v, index=i) for i, v in np.ndenumerate(value)]
                 else:
-                    points = [self._make_point(key, v, i) for i, v in enumerate(value)]
+                    points = [self._make_point(key, v, index=i) for i, v in enumerate(value)]
                 self._write_points(points)
         elif isinstance(value, collections.abc.Sequence) and all(isinstance(e, self._FIELD_TYPES) for e in value):
             # One-dimensional sequence
             if len(value):
                 # If the list is not empty, write a list of points
-                self._write_points([self._make_point(key, v, i) for i, v in enumerate(value)])
+                self._write_points([self._make_point(key, v, index=i) for i, v in enumerate(value)])
             if isinstance(value, collections.abc.MutableSequence):
                 # Store the length of the mutable sequence for emulated appending later
                 self._index_table[key] = len(value)
+        elif isinstance(value, collections.abc.Mapping) and all(isinstance(e, self._FIELD_TYPES)
+                                                                for e in value.values()):
+            # Flat mapping
+            if value:
+                self._write_points([self._make_point(key, v, tag_key=f'{k}') for k, v in value.items()])
         else:
             # Unsupported type, do not raise but warn user instead
             self._logger.warning(f'Could not store value for key "{key}", unsupported value type for value "{value}"')
@@ -1688,7 +1693,7 @@ class DaxDataStoreInfluxDb(DaxDataStore):
         if isinstance(value, self._FIELD_TYPES):
             if isinstance(index, (int, np.int32, np.int64)):
                 # One-dimensional index
-                self._write_points([self._make_point(key, value, index)])
+                self._write_points([self._make_point(key, value, index=index)])
             else:
                 # Non-integer index is not supported, do not raise but warn user instead
                 self._logger.warning(f'Could not mutate value for key "{key}", index "{index}" not supported')
@@ -1713,7 +1718,7 @@ class DaxDataStoreInfluxDb(DaxDataStore):
             index = self._index_table.get(key)
             if index is not None:
                 # Write a single point
-                self._write_points([self._make_point(key, value, index)])
+                self._write_points([self._make_point(key, value, index=index)])
                 # Update the index table
                 self._index_table[key] += 1
             else:
@@ -1724,8 +1729,9 @@ class DaxDataStoreInfluxDb(DaxDataStore):
             # Unsupported type, do not raise but warn user instead
             self._logger.warning(f'Could not append value for key "{key}", unsupported value type for value "{value}"')
 
-    def _make_point(self, key: str, value: __F_T,
-                    index: typing.Union[None, int, np.int32, np.int64, typing.Tuple[int, ...]] = None) -> __P_T:
+    def _make_point(self, key: str, value: __F_T, *,
+                    index: typing.Union[None, int, np.int32, np.int64, typing.Tuple[int, ...]] = None,
+                    tag_key: typing.Optional[str] = None) -> __P_T:
         """Make a point object from a key-value pair, optionally with an index.
 
         This function does not check the type of the value and the index, which should be checked before.
@@ -1753,6 +1759,9 @@ class DaxDataStoreInfluxDb(DaxDataStore):
         if index is not None:
             # Add index if provided
             tags['index'] = str(index)  # Tags need to be of type str
+        if tag_key is not None:
+            # Add tag 'key' if provided
+            tags['key'] = tag_key
         # Add base to tags
         tags['base'] = base
         # Add key-value to fields

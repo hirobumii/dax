@@ -73,11 +73,10 @@ class _TestSystemBSC(_TestSystem):
 
     BSC = BinaryStateController
 
-    # type: ignore[override]
-    def build(self,
-              same_safety_state_cb: bool = None,
-              default_state: bool = None,
-              default_pulse_duration: bool = None) -> None:
+    def build(self,  # type: ignore[override]
+              same_safety_state_cb: bool = None,  # type: ignore[assignment]
+              default_state: bool = None,  # type: ignore[assignment]
+              default_pulse_duration: bool = None) -> None:  # type: ignore[assignment]
         """Build a system with a binary state controller.
         :param same_safety_state: `True` set_safety_cb is set to set_cb. `False` set_safety_cb is set to set_safety_cb.
             `None` no args are passed
@@ -116,16 +115,16 @@ class _TestSystemBSC(_TestSystem):
 
 
 class BinaryStateControllerTestCase(dax.sim.test_case.PeekTestCase):
-    DEFAULT_STATE: bool = None
-    DEFAULT_PULSE_DURATION: float = None
-    SAME_SAFETY_CB: bool = None
+    DEFAULT_STATE: bool = None  # type: ignore[assignment]
+    DEFAULT_PULSE_DURATION: float = None  # type: ignore[assignment]
+    SAME_SAFETY_CB: bool = None  # type: ignore[assignment]
     N_TESTS = 10
     TEST_SYSTEM = _TestSystemBSC
 
     seconds_almost_equal_n_digits = 8
     mu_almost_equal_n_digits = -1
 
-    REALTIME_KWARGS = {}
+    REALTIME_KWARGS: typing.Dict = {}
 
     state_ctr = 0
     safety_state_ctr = 0

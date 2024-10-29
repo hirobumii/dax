@@ -65,23 +65,23 @@ class TTLSwitchModule(DaxModule):
 
     """Dataset functionality"""
     @host_only
-    def fetch_sw_latency_mu(self, default: np.int64 = None) -> np.int64:
+    def fetch_sw_latency_mu(self, default: np.int64 = None) -> np.int64:  # type: ignore[assignment]
         """Fetch the switch latency from the dataset
         :param default: default value if the key is not found
         """
         if default is None:
             default = self.sw_latency_mu()
         assert isinstance(default, int)
-        return self.get_dataset_sys(self.LATENCY_MU_KEY, np.int64(default))
+        return np.int64(self.get_dataset_sys(self.LATENCY_MU_KEY, np.int64(default)))
 
-    def fetch_sw_latency(self, default: float = None) -> float:
+    def fetch_sw_latency(self, default: float = None) -> float:   # type: ignore[assignment]
         """Fetch the switch latency from the dataset
         :param default: default value if the key is not found
         """
         if default is None:
             default = self.sw_latency()
         assert isinstance(default, (float, int))
-        return self.core.mu_to_seconds(self.fetch_sw_latency_mu(default))
+        return float(self.core.mu_to_seconds(self.fetch_sw_latency_mu(default)))
 
     @host_only
     def fetch_active_low(self, default: bool = False) -> bool:
@@ -91,7 +91,7 @@ class TTLSwitchModule(DaxModule):
         if default is None:
             default = self.active_low()
         assert isinstance(default, bool)
-        return self.get_dataset_sys(self.ACTIVE_LOW_KEY, default)
+        return bool(self.get_dataset_sys(self.ACTIVE_LOW_KEY, default))
 
     @host_only
     def store_sw_latency_mu(self, latency: np.int64) -> None:

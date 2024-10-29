@@ -16,7 +16,6 @@ class _TestSystem(DaxSystem):
         self.ttl_switch = TTLSwitchModule(self, 'ttl0', sw_key='ttl0', **kwargs)
 
 
-
 class SwitchTestCase(dax.sim.test_case.PeekTestCase):
     _DEVICE_DB: typing.Dict[str, typing.Any] = {
         'core': {
@@ -41,7 +40,7 @@ class SwitchTestCase(dax.sim.test_case.PeekTestCase):
             'class': 'TTLOut'
         },
     }
-    
+
     def setUp(self) -> None:
         self.sys = self.construct_env(_TestSystem, device_db=self._DEVICE_DB)
 

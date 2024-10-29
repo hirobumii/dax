@@ -25,12 +25,12 @@ class BinaryStateControllerBase(DaxHasSystem):
     DEFAULT_PULSE_DURATION_KEY = "default_pulse_duration"
     DEFAULT_STATE_KEY = "default_state"
 
-    def build(self, *, 
-                set_cb: __CB_T,
-                set_safety_cb: __CB_T = None,  # type: ignore[assignment]
-                default_state: bool = False, 
-                default_pulse_duration: float = 1 * ms, 
-                **kwargs):
+    def build(self, *,
+              set_cb: __CB_T,
+              set_safety_cb: __CB_T = None,  # type: ignore[assignment]
+              default_state: bool = False,
+              default_pulse_duration: float = 1 * ms,
+              **kwargs):
         """
         :param set_cb: Callback function to set the state
         :param set_safety_cb: Callback function to set the state safely, if None set_cb is used
@@ -91,7 +91,7 @@ class BinaryStateControllerBase(DaxHasSystem):
         return bool(self.get_dataset_sys(self.DEFAULT_STATE_KEY, default))
 
     @host_only
-    def fetch_default_pulse_duration(self, default: float = None) -> float: # type: ignore[assignment]
+    def fetch_default_pulse_duration(self, default: float = None) -> float:  # type: ignore[assignment]
         """Fetch the default pulse duration from the dataset
         :param default: default value if the key is not found
         """
@@ -102,7 +102,7 @@ class BinaryStateControllerBase(DaxHasSystem):
         return float(self.get_dataset_sys(self.DEFAULT_PULSE_DURATION_KEY, default=default))
 
     @host_only
-    def fetch_default_pulse_duration_mu(self, default_mu: int = None) -> np.int64: # type: ignore[assignment]
+    def fetch_default_pulse_duration_mu(self, default_mu: int = None) -> np.int64:  # type: ignore[assignment]
         if default_mu is None:
             default_mu = self.default_pulse_duration_mu()
         assert isinstance(default_mu, (int, np.int64)), f'expected int, got {type(default_mu)}'

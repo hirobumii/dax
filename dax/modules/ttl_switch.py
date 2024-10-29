@@ -22,10 +22,16 @@ class TTLSwitchModule(DaxModule):
 
     kernel_invariants = {'_sw_latency_mu', '_active_low'}
 
-    def build(self, *, sw_key: str, active_low: bool = False, sw_latency_mu: np.int64 = 0, default_state: bool = False, default_pulse_duration: float = 1 * ms, **kwargs) -> None:
+    def build(self, *, sw_key: str, active_low: bool = False,
+              sw_latency_mu: np.int64 = 0,
+              default_state: bool = False,
+              default_pulse_duration: float = 1 * ms, **kwargs) -> None:
         super(TTLSwitchModule, self).build(
             # Binary State Controller Args
-            set_cb=self.set_realtime, set_safety_cb=self.set, default_state=default_state, default_pulse_duration=default_pulse_duration,
+            set_cb=self.set_realtime,
+            set_safety_cb=self.set,
+            default_state=default_state,
+            default_pulse_duration=default_pulse_duration,
             **kwargs)
         assert isinstance(sw_key, str)
         assert isinstance(active_low, bool)
@@ -175,6 +181,6 @@ class TTLSwitchModule(DaxModule):
     @kernel
     def set(self, state: TBool):
         """Set SW output state without realtime compensation
-        :param state: the state to set 
+        :param state: the state to set
         """
         self._sw.set_o(state)

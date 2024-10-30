@@ -472,14 +472,14 @@ class _TestSystemBSCRealtime(_TestSystemBSC):
 
 
 class BinaryStateControllerRealtimeTestCase(BinaryStateControllerTestCase):
-    TEST_SYSTEM = _TestSystemBSCRealtime
+    TEST_SYSTEM = _TestSystemBSCRealtime # type: ignore[assignment]
 
 
 class BinaryStateControllerRealtimeFalseTestCase(BinaryStateControllerTestCase):
-    TEST_SYSTEM = _TestSystemBSCRealtime
+    TEST_SYSTEM = _TestSystemBSCRealtime # type: ignore[assignment]
     REALTIME_KWARGS = {'realtime': False}
 
 
 class BinaryStateControllerRealtimeTrueTestCase(BinaryStateControllerTestCase):
-    TEST_SYSTEM = _TestSystemBSCRealtime
+    TEST_SYSTEM = _TestSystemBSCRealtime # type: ignore[assignment]
     REALTIME_KWARGS = {'realtime': True}

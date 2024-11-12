@@ -281,7 +281,7 @@ class BinaryStateControllerBase(DaxHasSystem):
         self.pulse_mu(self.core.seconds_to_mu(duration), pulse_state)
 
 
-class BinaryStateController(BinaryStateControllerBase, DaxModule):
+class BinaryStateControllerModule(BinaryStateControllerBase, DaxModule):
     pass
 
 
@@ -393,5 +393,5 @@ class BinaryStateControllerRealtimeBase(BinaryStateControllerBase):
         self.pulse_mu(self.core.seconds_to_mu(duration), pulse_state=pulse_state, realtime=realtime)
 
 
-class BinaryStateControllerRealtime(BinaryStateControllerRealtimeBase, DaxModule):
+class BinaryStateControllerRealtimeModule(BinaryStateControllerRealtimeBase, DaxModule):
     pass

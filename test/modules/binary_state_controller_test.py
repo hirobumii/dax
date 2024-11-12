@@ -4,7 +4,8 @@ import typing
 
 from dax.experiment import *
 from dax.base.exceptions import BuildError
-from dax.modules.binary_state_controller import BinaryStateController, BinaryStateControllerRealtime
+from dax.modules.binary_state_controller import BinaryStateControllerModule as BinaryStateController
+from dax.modules.binary_state_controller import BinaryStateControllerRealtimeModule as BinaryStateControllerRealtime
 from dax.util.artiq import get_managers
 import dax.sim.test_case
 

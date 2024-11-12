@@ -22,7 +22,7 @@ class TTLSwitchModule(DaxModule):
 
     kernel_invariants = {'_sw_latency_mu', '_active_low'}
 
-    def build(self, *, sw_key: str, active_low: bool = False,
+    def build(self, *, sw_key: str, active_low: bool = False,  # type: ignore[override]
               sw_latency_mu: np.int64 = 0,
               default_state: bool = False,
               default_pulse_duration: float = 1 * ms, **kwargs) -> None:
@@ -78,10 +78,9 @@ class TTLSwitchModule(DaxModule):
         """Fetch the switch latency from the dataset
         :param default: default value if the key is not found
         """
-        if default is None:
-            default = self.sw_latency()
         assert isinstance(default, (float, int))
-        return float(self.core.mu_to_seconds(self.fetch_sw_latency_mu(default)))
+        default_mu = self.core.seconds_to_mu(default)
+        return float(self.core.mu_to_seconds(self.fetch_sw_latency_mu(default_mu)))
 
     @host_only
     def fetch_active_low(self, default: bool = False) -> bool:

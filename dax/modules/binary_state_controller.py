@@ -25,7 +25,7 @@ class BinaryStateControllerBase(DaxHasSystem):
     DEFAULT_PULSE_DURATION_KEY = "default_pulse_duration"
     DEFAULT_STATE_KEY = "default_state"
 
-    def build(self, *,
+    def build(self, *,  # type: ignore[override]
               set_cb: __CB_T,
               set_safety_cb: __CB_T = None,  # type: ignore[assignment]
               default_state: bool = False,
@@ -49,8 +49,8 @@ class BinaryStateControllerBase(DaxHasSystem):
         assert callable(set_cb)
 
         # Store build parameters
-        self._set_cb = set_cb  # type: ignore[assignment]
-        self._set_safety_cb = set_safety_cb  # type: ignore[assignment]
+        self._set_cb = set_cb  # type: ignore
+        self._set_safety_cb = set_safety_cb  # type: ignore
 
         self._set_default_state(default_state)
         # store default pulse duration to mamber var because we don't have core.seconds_to_mu in build phase
@@ -191,7 +191,7 @@ class BinaryStateControllerBase(DaxHasSystem):
         """Set state (asymmetric operation).
         :param state: State to set
         """
-        self._set_cb(state)
+        self._set_cb(state)  # type: ignore
 
     @kernel
     def on(self):
@@ -208,7 +208,7 @@ class BinaryStateControllerBase(DaxHasSystem):
         """Set state using safety function (asymmetric operation).
         :param state: State to set
         """
-        self._set_safety_cb(state)
+        self._set_safety_cb(state)  # type: ignore
 
     @kernel
     def safety_off(self):
@@ -307,14 +307,14 @@ class BinaryStateControllerRealtimeBase(BinaryStateControllerBase):
         :param state: State to set
         :param realtime: :const:`True` to compensate for switch turnon latency
         """
-        self._set_cb(state, realtime)
+        self._set_cb(state, realtime)  # type: ignore
 
     @kernel
     def safety_set(self, state: TBool):
         """Set state using safety function (asymmetric operation).
         :param state: State to set
         """
-        self._set_safety_cb(state, False)
+        self._set_safety_cb(state, False)  # type: ignore
 
     @portable
     def on(self, realtime: TBool = False):

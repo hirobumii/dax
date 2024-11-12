@@ -94,9 +94,9 @@ class _TestSystemBSC(_TestSystem):
             kwargs['default_pulse_duration'] = default_pulse_duration
         if same_safety_state_cb is not None:
             if same_safety_state_cb:
-                kwargs['set_safety_cb'] = self.set_cb
+                kwargs['set_safety_cb'] = self.set_cb  # type: ignore[assignment]
             else:
-                kwargs['set_safety_cb'] = self.set_safety_cb
+                kwargs['set_safety_cb'] = self.set_safety_cb  # type: ignore[assignment]
 
         self.bsc = self.BSC(self, 'binary_state_controller', set_cb=self.set_cb, **kwargs)
         self.ttl = self.get_device('TTL0', artiq.coredevice.ttl.TTLOut)
@@ -291,7 +291,7 @@ class BinaryStateControllerTestCase(dax.sim.test_case.PeekTestCase):
         with self.assertRaises(AssertionError):
             self.bsc.store_default_pulse_duration(0)
         with self.assertRaises(AssertionError):
-            self.bsc.store_default_pulse_duration_mu(1.0)
+            self.bsc.store_default_pulse_duration_mu(1.0)  # type: ignore[arg-type]
         with self.assertRaises(AssertionError):
             self.bsc.store_default_pulse_duration_mu(0)
 
@@ -383,13 +383,13 @@ class BinaryStateControllerTestCase(dax.sim.test_case.PeekTestCase):
 
     def _test_pulse_base_mu(self, pulse_function, pulse_on_state, pulse_kwargs={}) -> None:
         self.reset_counters()
-        for duration in [numpy.random.uniform(1, 999999999) for _ in range(self.N_TESTS)]:
+        for duration_mu in [int(numpy.random.uniform(1, 999999999)) for _ in range(self.N_TESTS)]:
             self.bsc.set_state(not pulse_on_state, **self.REALTIME_KWARGS)
             with parallel:
-                pulse_function(duration_mu=duration, **pulse_kwargs, **self.REALTIME_KWARGS)
+                pulse_function(duration_mu=duration_mu, **pulse_kwargs, **self.REALTIME_KWARGS)
                 with sequential:
                     self.expect(self.s.ttl, 'state', pulse_on_state)
-                    delay_mu(duration - 1)
+                    delay_mu(duration_mu - 1)
                     self.expect(self.s.ttl, 'state', pulse_on_state)
                     delay_mu(1)
                     self.expect(self.s.ttl, 'state', not pulse_on_state)
@@ -429,7 +429,7 @@ class BinaryStateControllerTestCase(dax.sim.test_case.PeekTestCase):
                           self.test_pulse_set_true_mu,
                           self.test_pulse_set_false_mu]
         for _ in range(2):
-            for rand in numpy.random.permutation(test_functions):
+            for rand in numpy.random.permutation(test_functions):  # type: ignore
                 rand()
 
 
@@ -454,7 +454,7 @@ class BinaryStateControllerDefaulDurationTestCase(BinaryStateControllerTestCase)
 
 
 class _TestSystemBSCRealtime(_TestSystemBSC):
-    BSC = BinaryStateControllerRealtime
+    BSC = BinaryStateControllerRealtime  # type: ignore[assignment]
 
     @kernel
     def set_cb(self, state, realtime):
@@ -472,14 +472,14 @@ class _TestSystemBSCRealtime(_TestSystemBSC):
 
 
 class BinaryStateControllerRealtimeTestCase(BinaryStateControllerTestCase):
-    TEST_SYSTEM = _TestSystemBSCRealtime  # type: ignore[assignment]
+    TEST_SYSTEM = _TestSystemBSCRealtime
 
 
 class BinaryStateControllerRealtimeFalseTestCase(BinaryStateControllerTestCase):
-    TEST_SYSTEM = _TestSystemBSCRealtime  # type: ignore[assignment]
+    TEST_SYSTEM = _TestSystemBSCRealtime
     REALTIME_KWARGS = {'realtime': False}
 
 
 class BinaryStateControllerRealtimeTrueTestCase(BinaryStateControllerTestCase):
-    TEST_SYSTEM = _TestSystemBSCRealtime  # type: ignore[assignment]
+    TEST_SYSTEM = _TestSystemBSCRealtime
     REALTIME_KWARGS = {'realtime': True}

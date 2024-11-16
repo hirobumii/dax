@@ -23,16 +23,22 @@ class _MockSystem(DaxSystem):
 
 
 class _MockScan1(DaxScan, _MockSystem):
-    FOO = 20
+    FOO: typing.ClassVar[int] = 20
     assert FOO // 2 == FOO / 2
-    SCAN_KEY = 'foo'
+    SCAN_KEY: typing.ClassVar[str] = 'foo'
+    RANDOMIZE_FOO: typing.ClassVar[bool] = False
+    SEED_FOO: typing.ClassVar[typing.Any] = None
 
     def build_scan(self) -> None:
         # Counter
         self.counter: typing.Counter[str] = collections.Counter()
 
         # Scan
-        self.add_scan(self.SCAN_KEY, self.SCAN_KEY, Scannable(RangeScan(1, self.FOO, self.FOO, randomize=False)))
+        self.add_scan(
+            self.SCAN_KEY,
+            self.SCAN_KEY,
+            Scannable(RangeScan(1, self.FOO, self.FOO, randomize=self.RANDOMIZE_FOO, seed=self.SEED_FOO))
+        )
 
     def init_scan_elements(self) -> None:
         super(_MockScan1, self).init_scan_elements()
@@ -64,6 +70,15 @@ class _MockScan1(DaxScan, _MockSystem):
 
     def host_exit(self) -> None:
         self.counter['host_exit'] += 1
+
+
+class _MockScan1Randomized(_MockScan1):
+    RANDOMIZE_FOO = RANDOMIZE_SCAN_INDEX = True
+    SEED_FOO = 1
+
+
+class _MockScan1RandomizedNoSeed(_MockScan1):
+    RANDOMIZE_FOO = RANDOMIZE_SCAN_INDEX = True
 
 
 class _MockScanCallback(_MockScan1):
@@ -462,6 +477,34 @@ class Scan1TestCase(unittest.TestCase):
                                      'Scannable in readers did not match')
                 self.assertListEqual(list(r_.scan_points[k]), list(r.scan_points[k]),
                                      'Scan points in readers did not match')
+
+
+class Scan1RandomizedTestCase(Scan1TestCase):
+    SCAN_CLASS = _MockScan1Randomized
+
+    def test_scan_randomize(self):
+        self.scan.init_scan_elements()
+        scannable = self.scan.get_scannables()[self.scan.SCAN_KEY]
+        indexable = [getattr(index, self.scan.SCAN_KEY) for _, index in self.scan._dax_scan_elements]
+        self.assertFalse(np.array_equal(indexable, sorted(indexable)))  # Test if the indexes are shuffled
+        self.assertListEqual(np.argsort(scannable).tolist(), np.argsort(indexable).tolist())
+
+
+class Scan1RandomizedIndexNoSeedTestCase(unittest.TestCase):
+    SCAN_CLASS = _MockScan1RandomizedNoSeed
+
+    def setUp(self) -> None:
+        self.managers = get_managers()
+        self.scan = self.SCAN_CLASS(self.managers)
+
+    def tearDown(self) -> None:
+        # Close managers
+        self.managers.close()
+
+    def test_no_seed_error(self):
+        with self.assertRaises(ValueError):
+            # Without a seed, scan elements cannot be initialized
+            self.scan.init_scan_elements()
 
 
 class ChainScanTestCase(Scan1TestCase):

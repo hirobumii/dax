@@ -38,6 +38,7 @@ class _ScanProductGenerator:
 
     _keys: typing.Sequence[str]
     _scans: typing.Sequence[_S_T]
+    _enable_point: bool
     _enable_index: bool
 
     class _ScanItem:
@@ -69,28 +70,38 @@ class _ScanProductGenerator:
             # Convert all values and call super
             super(_ScanProductGenerator.ScanIndex, self).__init__(**{k: np.int32(v) for k, v in kwargs.items()})
 
-    def __init__(self, scans: _SD_T, *, enable_index: bool = True):
+    def __init__(self, scans: _SD_T, *, enable_point: bool = True, enable_index: bool = True):
         """Create a new scan product generator.
 
         The ``enable_index`` parameter can be used to disable index objects,
         potentially reducing the memory footprint of the scan.
 
         :param scans: A list of tuples with the key and values of the scan
+        :param enable_point: If :const:`False`, empty point objects are returned
         :param enable_index: If :const:`False`, empty index objects are returned
         """
         assert isinstance(scans, collections.OrderedDict), 'Scans must be of type OrderedDict'
+        assert isinstance(enable_point, bool), 'The enable point flag must be of type bool'
         assert isinstance(enable_index, bool), 'The enable index flag must be of type bool'
 
         # Unpack scan tuples
         self._keys = list(scans.keys())
         self._scans = list(scans.values())
-        # Store enable index flag
+        # Store flags
+        self._enable_point = enable_point
         self._enable_index = enable_index
 
     def _point_generator(self) -> typing.Iterator[ScanPoint]:
         """Returns a generator for scan points."""
-        for values in itertools.product(*self._scans):
-            yield self.ScanPoint(**{k: v for k, v in zip(self._keys, values)})
+        if self._enable_point:
+            for values in itertools.product(*self._scans):
+                yield self.ScanPoint(**{k: v for k, v in zip(self._keys, values)})
+        else:
+            # Create one empty scan point
+            sp = self.ScanPoint()
+            for _ in range(np.prod([len(s) for s in self._scans])):
+                # Yield the empty scan point object for all
+                yield sp
 
     def _index_generator(self) -> typing.Iterator[ScanIndex]:
         """Returns a generator for scan indices."""
@@ -174,6 +185,8 @@ class DaxScan(dax.base.control_flow.DaxControlFlow, abc.ABC):
     INFINITE_SCAN_DEFAULT: typing.ClassVar[bool] = False
     """Default setting of the infinite scan."""
 
+    ENABLE_SCAN_POINT: typing.ClassVar[bool] = True
+    """Flag to enable the point argument in the run_point() function."""
     ENABLE_SCAN_INDEX: typing.ClassVar[bool] = True
     """Flag to enable the index argument in the run_point() function."""
 
@@ -211,6 +224,7 @@ class DaxScan(dax.base.control_flow.DaxControlFlow, abc.ABC):
 
         assert isinstance(self.INFINITE_SCAN_ARGUMENT, bool), 'Infinite scan argument flag must be of type bool'
         assert isinstance(self.INFINITE_SCAN_DEFAULT, bool), 'Infinite scan default flag must be of type bool'
+        assert isinstance(self.ENABLE_SCAN_POINT, bool), 'Enable scan point flag must be of type bool'
         assert isinstance(self.ENABLE_SCAN_INDEX, bool), 'Enable scan index flag must be of type bool'
         assert isinstance(self.SCAN_GROUP, str), 'Scan group must be of type str'
         assert isinstance(self.SCAN_KEY_FORMAT, str), 'Scan key format must be of type str'
@@ -482,11 +496,16 @@ class DaxScan(dax.base.control_flow.DaxControlFlow, abc.ABC):
         This function will call :func:`init_scan_elements`. Normally, it means this
         function can be safely called in the prepare phase or later.
 
+        NOTE: If :attr:`ENABLE_SCAN_POINT` is disabled, this function will return empty lists.
+
         :return: An ordered dict (based on the scan order) containing all the scan points on a per-key basis
         """
         self.init_scan_elements()
-        return collections.OrderedDict((key, [getattr(point, key) for point, _ in self._dax_scan_elements])
-                                       for key in self._dax_scan_scannables)
+        if self.ENABLE_SCAN_POINT:
+            return collections.OrderedDict((key, [getattr(point, key) for point, _ in self._dax_scan_elements])
+                                           for key in self._dax_scan_scannables)
+        else:
+            return collections.OrderedDict((key, []) for key in self._dax_scan_scannables)
 
     @host_only
     def get_scannables(self) -> typing.OrderedDict[str, typing.List[typing.Any]]:
@@ -519,8 +538,13 @@ class DaxScan(dax.base.control_flow.DaxControlFlow, abc.ABC):
 
             # Make the scan elements
             if self._dax_scan_scannables:
-                self._dax_scan_elements = list(_ScanProductGenerator(self._dax_scan_scannables,
-                                                                     enable_index=self.ENABLE_SCAN_INDEX))
+                self._dax_scan_elements = list(
+                    _ScanProductGenerator(
+                        self._dax_scan_scannables,
+                        enable_point=self.ENABLE_SCAN_POINT,
+                        enable_index=self.ENABLE_SCAN_INDEX
+                    )
+                )
             else:
                 self._dax_scan_elements = []
             self.__scan_elements_initialized = True
@@ -572,9 +596,10 @@ class DaxScan(dax.base.control_flow.DaxControlFlow, abc.ABC):
         for key, scannable in self._dax_scan_scannables.items():
             # Archive values of independent scan
             self.set_dataset(self.SCAN_KEY_FORMAT.format(key=key), [e for e in scannable], archive=True)
-            # Archive cartesian product of scan point (separate dataset for every key)
-            self.set_dataset(self.SCAN_PRODUCT_KEY_FORMAT.format(key=key),
-                             [getattr(point, key) for point, _ in self._dax_scan_elements], archive=True)
+            if self.ENABLE_SCAN_POINT:
+                # Archive cartesian product of scan point (separate dataset for every key)
+                self.set_dataset(self.SCAN_PRODUCT_KEY_FORMAT.format(key=key),
+                                 [getattr(point, key) for point, _ in self._dax_scan_elements], archive=True)
 
         # Index of current scan element
         self._dax_scan_index = np.int32(0)

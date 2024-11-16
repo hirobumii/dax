@@ -214,25 +214,58 @@ class _MockScanInfiniteNoArgument(_MockScanInfinite):
         self.counter['run_point'] += 1
 
 
+class _MockScanDisablePoint(_MockScan1):
+    ENABLE_SCAN_POINT = False
+
+    def run_point(self, point, index):  # type: (typing.Any, typing.Any) -> None
+        assert index.foo is not None
+        try:
+            assert point.foo is not None  # Should raise AttributeError
+        except AttributeError:
+            pass
+        else:
+            assert False, 'Accessing point did not raise'
+
+        # Call super
+        super().run_point(point, index)
+
+
 class _MockScanDisableIndex(_MockScan1):
-    ENABLE_SCAN_INDEX = False
-
-
-class _IndexAttributeError(AttributeError):
-    pass
-
-
-class _MockScanDisableIndexBad(_MockScan1):
     ENABLE_SCAN_INDEX = False
 
     def run_point(self, point, index):  # type: (typing.Any, typing.Any) -> None
         assert point.foo is not None
         try:
-            assert index.foo is not None  # Will raise AttributeError
+            assert index.foo is not None  # Should raise AttributeError
         except AttributeError:
-            # Change the exception type to specifically recognize this case
-            raise _IndexAttributeError from AttributeError
-        self.counter['run_point'] += 1
+            pass
+        else:
+            assert False, 'Accessing index did not raise'
+
+        # Call super
+        super().run_point(point, index)
+
+
+class _MockScanDisablePointIndex(_MockScan1):
+    ENABLE_SCAN_POINT = False
+    ENABLE_SCAN_INDEX = False
+
+    def run_point(self, point, index):  # type: (typing.Any, typing.Any) -> None
+        try:
+            assert point.foo is not None  # Should raise AttributeError
+        except AttributeError:
+            pass
+        else:
+            assert False, 'Accessing point did not raise'
+        try:
+            assert index.foo is not None  # Should raise AttributeError
+        except AttributeError:
+            pass
+        else:
+            assert False, 'Accessing index did not raise'
+
+        # Call super
+        super().run_point(point, index)
 
 
 class _MockScan2ValueCheck(_MockScan2):
@@ -960,7 +993,7 @@ class InfiniteScanNoArgumentTestCase(InfiniteScanTestCase):
     SCAN_CLASS = _MockScanInfiniteNoArgument
 
 
-class DisableIndexScanTestCase(unittest.TestCase):
+class DisablePointIndexScanTestCase(unittest.TestCase):
 
     def setUp(self) -> None:
         self.managers = get_managers()
@@ -971,40 +1004,50 @@ class DisableIndexScanTestCase(unittest.TestCase):
 
     def test_scan_length(self):
         # Create scan objects
-        scan_w_index = _MockScan1(self.managers)
-        scan_wo_index = _MockScanDisableIndex(self.managers)
+        scan_ref = _MockScan1(self.managers)
+        scan_test: typing.List[_MockScan1] = [
+            cls(self.managers)
+            for cls in [_MockScanDisablePoint, _MockScanDisableIndex, _MockScanDisablePointIndex]
+        ]
 
-        # Run both scans
-        scan_w_index.run()
-        scan_wo_index.run()
+        # Verify if scans had the same length and point values
+        for scan in scan_test:
+            self.assertDictEqual(
+                scan_ref.get_scan_points() if scan.ENABLE_SCAN_POINT else {k: [] for k in scan_ref.get_scannables()},
+                scan.get_scan_points()
+            )
 
-        # Verify if both scans had the same length and point values
-        self.assertDictEqual(scan_w_index.get_scan_points(), scan_wo_index.get_scan_points(),
-                             'Scan with index was not identical to scan without index')
+    def test_scan_run(self):
+        # Create scan objects
+        scan_ref = _MockScan1(self.managers)
+        scan_test: typing.List[_MockScan1] = [
+            cls(self.managers)
+            for cls in [_MockScanDisablePoint, _MockScanDisableIndex, _MockScanDisablePointIndex]
+        ]
 
-        # Verify counters
+        # Create counter reference
         counter_ref = {
-            'init_scan_elements': 2,
+            'init_scan_elements': 1,
             'host_enter': 1,
             'host_setup': 1,
             '_dax_control_flow_setup': 1,
             'device_setup': 1,
-            'run_point': scan_w_index.FOO,
+            'run_point': scan_ref.FOO,
             'device_cleanup': 1,
             '_dax_control_flow_cleanup': 1,
             'host_cleanup': 1,
             'host_exit': 1,
         }
-        self.assertDictEqual(scan_w_index.counter, counter_ref, 'Function counters did not match expected values')
-        self.assertDictEqual(scan_wo_index.counter, counter_ref, 'Function counters did not match expected values')
 
-    def test_index_disabled(self):
-        # Create scan object
-        bad_scan = _MockScanDisableIndexBad(self.managers)
+        # Run reference scan
+        scan_ref.run()
+        self.assertDictEqual(scan_ref.counter, counter_ref)
 
-        # Run the scan, expecting a specific exception
-        with self.assertRaises(_IndexAttributeError, msg='Accessing an index attribute did not raise'):
-            bad_scan.run()
+        for scan in scan_test:
+            # Run test scan
+            scan.run()
+            # Assert
+            self.assertDictEqual(scan.counter, counter_ref, 'Function counters did not match expected values')
 
 
 class ScanValueTestCase(Scan2TestCase):

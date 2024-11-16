@@ -73,8 +73,8 @@ class _ScanProductGenerator:
     def __init__(self, scans: _SD_T, *, enable_point: bool = True, enable_index: bool = True):
         """Create a new scan product generator.
 
-        The ``enable_index`` parameter can be used to disable index objects,
-        potentially reducing the memory footprint of the scan.
+        The ``enable_point``/``enable_index`` parameters can be used to disable point/index object population,
+        reducing the memory footprint of the scan (i.e. the kernel size).
 
         :param scans: A list of tuples with the key and values of the scan
         :param enable_point: If :const:`False`, empty point objects are returned
@@ -166,9 +166,10 @@ class DaxScan(dax.base.control_flow.DaxControlFlow, abc.ABC):
     :attr:`INFINITE_SCAN_DEFAULT` class attribute.
 
     The :func:`run_point` function has access to a point and an index argument.
-    Users can disable the index argument to reduce the memory footprint of the experiment.
-    The :attr:`ENABLE_SCAN_INDEX` attribute can be used to configure this behavior (default: :const:`True`).
-    When the index is disabled, the passed index argument will be empty.
+    Users can disable the point or index argument to reduce the memory footprint of the experiment.
+    The :attr:`ENABLE_SCAN_POINT` and :attr:`ENABLE_SCAN_INDEX` attributes can be used to configure this behavior.
+    By default, both are enabled.
+    When the point or index is disabled, the passed point or index argument will be empty.
 
     In case scanning is performed in a kernel, users are responsible for setting
     up the right devices to actually run a kernel.

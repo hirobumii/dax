@@ -19,7 +19,7 @@ class _TestSystem(DaxSystem):
     DAX_INFLUX_DB_KEY = None
 
 
-class BSCBuildTestCase(unittest.TestCase):
+class BSCBuildTestCaseModule(unittest.TestCase):
     def setUp(self) -> None:
         self.managers = get_managers()
         self.s = _TestSystem(self.managers)
@@ -61,12 +61,12 @@ class BSCBuildTestCase(unittest.TestCase):
         pass
 
 
-class BSCBuildRealtimeTestCase(BSCBuildTestCase):
+class BSCBuildRealtimeTestCase(BSCBuildTestCaseModule):
     def _init_context(self, managers, *, module_name='bsc', **kwargs):
         BinaryStateControllerRealtime(_TestSystem(managers), module_name, **kwargs)
 
 
-class _TestSystemBSC(_TestSystem):
+class _TestSystemBSCModule(_TestSystem):
     state: TBool = False
     set_ctr: TInt32 = 0
     set_safety_ctr: TInt32 = 0
@@ -86,7 +86,7 @@ class _TestSystemBSC(_TestSystem):
             `None` no param is passed
         """
 
-        super(_TestSystemBSC, self).build()
+        super(_TestSystemBSCModule, self).build()
         kwargs = {}
 
         if default_state is not None:
@@ -98,9 +98,12 @@ class _TestSystemBSC(_TestSystem):
                 kwargs['set_safety_cb'] = self.set_cb  # type: ignore[assignment]
             else:
                 kwargs['set_safety_cb'] = self.set_safety_cb  # type: ignore[assignment]
-
-        self.bsc = self.BSC(self, 'binary_state_controller', set_cb=self.set_cb, **kwargs)
+        self._build_bsc(**kwargs)
         self.ttl = self.get_device('TTL0', artiq.coredevice.ttl.TTLOut)
+
+    @host_only
+    def _build_bsc(self, **kwargs):
+        self.bsc = self.BSC(self, 'binary_state_controller', set_cb=self.set_cb, **kwargs)
 
     @kernel
     def set_cb(self, state):
@@ -115,12 +118,12 @@ class _TestSystemBSC(_TestSystem):
         self.ttl.set_o(state)
 
 
-class BinaryStateControllerTestCase(dax.sim.test_case.PeekTestCase):
+class BinaryStateControllerTestCaseModule(dax.sim.test_case.PeekTestCase):
     DEFAULT_STATE: bool = None  # type: ignore[assignment]
     DEFAULT_PULSE_DURATION: float = None  # type: ignore[assignment]
     SAME_SAFETY_CB: bool = None  # type: ignore[assignment]
     N_TESTS = 10
-    TEST_SYSTEM = _TestSystemBSC
+    TEST_SYSTEM = _TestSystemBSCModule
 
     seconds_almost_equal_n_digits = 8
     mu_almost_equal_n_digits = -1
@@ -292,7 +295,7 @@ class BinaryStateControllerTestCase(dax.sim.test_case.PeekTestCase):
         with self.assertRaises(AssertionError):
             self.bsc.store_default_pulse_duration(0)
         with self.assertRaises(AssertionError):
-            self.bsc.store_default_pulse_duration_mu(1.0)  # type: ignore[arg-type]
+            self.bsc.store_default_pulse_duration_mu(1.0)
         with self.assertRaises(AssertionError):
             self.bsc.store_default_pulse_duration_mu(0)
 
@@ -434,27 +437,27 @@ class BinaryStateControllerTestCase(dax.sim.test_case.PeekTestCase):
                 rand()
 
 
-class BinaryStateControllerDefaultTrueTestCase(BinaryStateControllerTestCase):
+class BinaryStateControllerDefaultTrueTestCase(BinaryStateControllerTestCaseModule):
     DEFAULT_STATE: bool = True
 
 
-class BinaryStateControllerDefaultFalseTestCase(BinaryStateControllerTestCase):
+class BinaryStateControllerDefaultFalseTestCase(BinaryStateControllerTestCaseModule):
     DEFAULT_STATE: bool = False
 
 
-class BinaryStateControllerSameSafetyTrueTestCase(BinaryStateControllerTestCase):
+class BinaryStateControllerSameSafetyTrueTestCase(BinaryStateControllerTestCaseModule):
     SAME_SAFETY_CB: bool = True
 
 
-class BinaryStateControllerSameSafetyFalseTestCase(BinaryStateControllerTestCase):
+class BinaryStateControllerSameSafetyFalseTestCase(BinaryStateControllerTestCaseModule):
     SAME_SAFETY_CB: bool = False
 
 
-class BinaryStateControllerDefaulDurationTestCase(BinaryStateControllerTestCase):
+class BinaryStateControllerDefaulDurationTestCase(BinaryStateControllerTestCaseModule):
     DEFAULT_PULSE_DURATION: float = 10 * ms
 
 
-class _TestSystemBSCRealtime(_TestSystemBSC):
+class _TestSystemBSCRealtimeModule(_TestSystemBSCModule):
     BSC = BinaryStateControllerRealtime  # type: ignore[assignment]
 
     @kernel
@@ -472,15 +475,15 @@ class _TestSystemBSCRealtime(_TestSystemBSC):
         self.ttl.set_o(state)
 
 
-class BinaryStateControllerRealtimeTestCase(BinaryStateControllerTestCase):
-    TEST_SYSTEM = _TestSystemBSCRealtime
+class BinaryStateControllerRealtimeTestCase(BinaryStateControllerTestCaseModule):
+    TEST_SYSTEM = _TestSystemBSCRealtimeModule
 
 
-class BinaryStateControllerRealtimeFalseTestCase(BinaryStateControllerTestCase):
-    TEST_SYSTEM = _TestSystemBSCRealtime
+class BinaryStateControllerRealtimeFalseTestCase(BinaryStateControllerTestCaseModule):
+    TEST_SYSTEM = _TestSystemBSCRealtimeModule
     REALTIME_KWARGS = {'realtime': False}
 
 
-class BinaryStateControllerRealtimeTrueTestCase(BinaryStateControllerTestCase):
-    TEST_SYSTEM = _TestSystemBSCRealtime
+class BinaryStateControllerRealtimeTrueTestCase(BinaryStateControllerTestCaseModule):
+    TEST_SYSTEM = _TestSystemBSCRealtimeModule
     REALTIME_KWARGS = {'realtime': True}

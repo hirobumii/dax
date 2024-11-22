@@ -4,7 +4,7 @@ import collections.abc
 import math
 import numpy as np
 import h5py
-import os.path
+import pathlib
 import natsort
 
 from dax.experiment import *
@@ -673,7 +673,7 @@ class TimeResolvedAnalyzer:
     keys: typing.Sequence[str]
     traces: typing.Dict[str, typing.Sequence[_TD_T]]
 
-    def __init__(self, source: typing.Union[DaxSystem, TimeResolvedContext, str, h5py.File], *,
+    def __init__(self, source: typing.Union[DaxSystem, TimeResolvedContext, str, pathlib.Path, h5py.File], *,
                  hdf5_group: typing.Optional[str] = None):
         """Create a new time resolved analyzer object.
 
@@ -686,9 +686,11 @@ class TimeResolvedAnalyzer:
         if isinstance(source, DaxSystem):
             # Obtain time resolved context module
             source = source.registry.find_module(TimeResolvedContext)
-        elif isinstance(source, str):
+        if isinstance(source, str):
+            source = pathlib.Path(source)
+        if isinstance(source, pathlib.Path):
             # Open HDF5 file
-            source = h5py.File(os.path.expanduser(source), mode='r')
+            source = h5py.File(source.expanduser().resolve(), mode='r')
 
         if isinstance(source, TimeResolvedContext):
             # Get data from module

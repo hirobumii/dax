@@ -5,7 +5,7 @@ import functools
 import numpy as np
 import h5py
 import natsort
-import os.path
+import pathlib
 import math
 
 from dax.experiment import *
@@ -890,7 +890,7 @@ class HistogramAnalyzer:
     stdev_counts: typing.Dict[str, np.ndarray]
     raw: typing.Dict[str, typing.Sequence[np.ndarray]]
 
-    def __init__(self, source: typing.Union[DaxSystem, HistogramContext, str, h5py.File],
+    def __init__(self, source: typing.Union[DaxSystem, HistogramContext, str, pathlib.Path, h5py.File],
                  state_detection_threshold: typing.Optional[int] = None, *,
                  hdf5_group: typing.Optional[str] = None):
         """Create a new histogram analyzer object.
@@ -906,9 +906,11 @@ class HistogramAnalyzer:
         if isinstance(source, DaxSystem):
             # Obtain histogram context module
             source = source.registry.find_module(HistogramContext)
-        elif isinstance(source, str):
+        if isinstance(source, str):
+            source = pathlib.Path(source)
+        if isinstance(source, pathlib.Path):
             # Open HDF5 file
-            source = h5py.File(os.path.expanduser(source), mode='r')
+            source = h5py.File(source.expanduser().resolve(), mode='r')
 
         if isinstance(source, HistogramContext):
             if state_detection_threshold is None:

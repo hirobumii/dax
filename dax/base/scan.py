@@ -5,7 +5,7 @@ import typing
 import itertools
 import collections
 import collections.abc
-import os.path
+import pathlib
 import random
 import h5py
 
@@ -757,7 +757,7 @@ class DaxScanReader:
     scan_points: typing.Dict[str, typing.List[typing.Any]]
     """A dict which for each key contains the list of scan points."""
 
-    def __init__(self, source: typing.Union[DaxScan, str, h5py.File], *,
+    def __init__(self, source: typing.Union[DaxScan, str, pathlib.Path, h5py.File], *,
                  hdf5_group: typing.Optional[str] = None):
         """Create a new DAX.scan reader object.
 
@@ -768,8 +768,10 @@ class DaxScanReader:
 
         # Input conversion
         if isinstance(source, str):
+            source = pathlib.Path(source)
+        if isinstance(source, pathlib.Path):
             # Open HDF5 file
-            source = h5py.File(os.path.expanduser(source), mode='r')
+            source = h5py.File(source.expanduser().resolve(), mode='r')
 
         if isinstance(source, DaxScan):
             # Get data from scan object

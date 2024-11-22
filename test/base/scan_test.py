@@ -4,6 +4,7 @@ import typing
 import itertools
 import numpy as np
 import h5py
+import pathlib
 
 from artiq.experiment import *
 
@@ -455,28 +456,29 @@ class Scan1TestCase(unittest.TestCase):
             with h5py.File(file_name, 'w') as f:
                 self.managers.dataset_mgr.write_hdf5(f)
 
-            # Read HDF5 file with scan reader
-            r = DaxScanReader(file_name)
+            for source in [file_name, pathlib.Path(file_name), h5py.File(file_name)]:
+                # Read HDF5 file with scan reader
+                r = DaxScanReader(source)
 
-            # Verify if the data matches with the scan object
-            scannables = self.scan.get_scannables()
-            scan_points = self.scan.get_scan_points()
-            keys = list(scannables.keys())
-            self.assertSetEqual(set(r.keys), set(keys), 'Keys in reader did not match object keys')
-            for k in keys:
-                self.assertListEqual(scannables[k], list(r.scannables[k]),
-                                     'Scannable in reader did not match object scannable')
-                self.assertListEqual(scan_points[k], list(r.scan_points[k]),
-                                     'Scan points in reader did not match object scan points')
+                # Verify if the data matches with the scan object
+                scannables = self.scan.get_scannables()
+                scan_points = self.scan.get_scan_points()
+                keys = list(scannables.keys())
+                self.assertSetEqual(set(r.keys), set(keys), 'Keys in reader did not match object keys')
+                for k in keys:
+                    self.assertListEqual(scannables[k], list(r.scannables[k]),
+                                         'Scannable in reader did not match object scannable')
+                    self.assertListEqual(scan_points[k], list(r.scan_points[k]),
+                                         'Scan points in reader did not match object scan points')
 
-            # Verify if the data matches with a scan reader using a different source
-            r_ = DaxScanReader(self.scan)
-            self.assertSetEqual(set(r.keys), set(r_.keys), 'Keys in readers did not match')
-            for k in r.keys:
-                self.assertListEqual(list(r_.scannables[k]), list(r.scannables[k]),
-                                     'Scannable in readers did not match')
-                self.assertListEqual(list(r_.scan_points[k]), list(r.scan_points[k]),
-                                     'Scan points in readers did not match')
+                # Verify if the data matches with a scan reader using a different source
+                r_ = DaxScanReader(self.scan)
+                self.assertSetEqual(set(r.keys), set(r_.keys), 'Keys in readers did not match')
+                for k in r.keys:
+                    self.assertListEqual(list(r_.scannables[k]), list(r.scannables[k]),
+                                         'Scannable in readers did not match')
+                    self.assertListEqual(list(r_.scan_points[k]), list(r.scan_points[k]),
+                                         'Scan points in readers did not match')
 
 
 class Scan1RandomizedTestCase(Scan1TestCase):

@@ -3,6 +3,7 @@ import unittest
 import collections
 import numpy as np
 import h5py
+import pathlib
 
 import artiq.coredevice
 
@@ -977,26 +978,27 @@ class HistogramAnalyzerTestCase(unittest.TestCase):
             with h5py.File(file_name, 'w') as f:
                 self.managers.dataset_mgr.write_hdf5(f)
 
-            # Read file with HistogramAnalyzer
-            a = HistogramAnalyzer(file_name, self.s.detection.get_state_detection_threshold())
+            for source in [file_name, pathlib.Path(file_name), h5py.File(file_name)]:
+                # Read file with HistogramAnalyzer
+                a = HistogramAnalyzer(source, self.s.detection.get_state_detection_threshold())
 
-            # Compare analyzer to histogram context
-            self._compare_analyzer_to_context(a)
+                # Compare analyzer to histogram context
+                self._compare_analyzer_to_context(a)
 
-            # Compare to analyzer from object source
-            b = HistogramAnalyzer(self.s, self.s.detection.get_state_detection_threshold())
-            self.assertListEqual(a.keys, b.keys, 'Keys did not match')
-            for key in a.keys:
-                for v, w in zip(a.histograms[key], b.histograms[key]):
-                    self.assertListEqual(list(v), list(w), 'Histograms did not match')
-                for v, w in zip(a.probabilities[key], b.probabilities[key]):
-                    self.assertListEqual(list(v), list(w), 'Probabilities did not match')
-                for v, w in zip(a.mean_counts[key], b.mean_counts[key]):
-                    self.assertListEqual(list(v), list(w), 'Mean counts did not match')
-                for v, w in zip(a.stdev_counts[key], b.stdev_counts[key]):
-                    self.assertListEqual(list(v), list(w), 'Stdev counts did not match')
-                for v, w in zip(a.raw[key], b.raw[key]):
-                    self.assertListEqual(v.tolist(), w.tolist(), 'Raw counts did not match')
+                # Compare to analyzer from object source
+                b = HistogramAnalyzer(self.s, self.s.detection.get_state_detection_threshold())
+                self.assertListEqual(a.keys, b.keys, 'Keys did not match')
+                for key in a.keys:
+                    for v, w in zip(a.histograms[key], b.histograms[key]):
+                        self.assertListEqual(list(v), list(w), 'Histograms did not match')
+                    for v, w in zip(a.probabilities[key], b.probabilities[key]):
+                        self.assertListEqual(list(v), list(w), 'Probabilities did not match')
+                    for v, w in zip(a.mean_counts[key], b.mean_counts[key]):
+                        self.assertListEqual(list(v), list(w), 'Mean counts did not match')
+                    for v, w in zip(a.stdev_counts[key], b.stdev_counts[key]):
+                        self.assertListEqual(list(v), list(w), 'Stdev counts did not match')
+                    for v, w in zip(a.raw[key], b.raw[key]):
+                        self.assertListEqual(v.tolist(), w.tolist(), 'Raw counts did not match')
 
     def test_hdf5_read_no_raw(self):
         self._generate_hdf5_data(keep_raw=False, add_legacy=True)

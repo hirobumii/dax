@@ -1715,7 +1715,7 @@ class HistogramAnalyzer:
         y_data = state_probabilities.transpose()
 
         # Current labels
-        current_labels = [f'|{i:0{num_bits}b}>' for i in range(num_states)] if labels is None else labels
+        current_labels = [f'|{i}>' for i in range(num_states)] if labels is None else labels
         if len(current_labels) < num_states:
             # Not enough labels
             raise IndexError('Number of labels is less than the number of plots')

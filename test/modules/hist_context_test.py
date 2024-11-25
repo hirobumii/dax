@@ -1141,3 +1141,4 @@ class HistogramAnalyzerTestCase(unittest.TestCase):
             a.plot_all_probabilities()
             a.plot_all_mean_counts()
             a.plot_all_state_probabilities()
+            a.plot_all_state_parities()

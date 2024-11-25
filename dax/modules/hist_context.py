@@ -881,6 +881,8 @@ class HistogramAnalyzer:
     """File name format for mean count plot files."""
     STATE_PROBABILITY_PLOT_FILE_FORMAT: typing.ClassVar[str] = '{key}_state_probability'
     """File name format for full state probability plot files."""
+    STATE_PARITY_PLOT_FILE_FORMAT: typing.ClassVar[str] = '{key}_state_parity'
+    """File name format for state parity plot files."""
 
     state_detection_threshold: int
     keys: typing.Sequence[str]
@@ -1758,3 +1760,97 @@ class HistogramAnalyzer:
         """
         for key in self.keys:
             self.plot_state_probability(key, **kwargs)
+
+    def plot_state_parity(self, key: str, *,
+                          x_values: typing.Union[None, typing.Sequence[typing.Union[float, int]], np.ndarray] = None,
+                          x_label: typing.Optional[str] = None,
+                          y_label: typing.Optional[str] = '|State> parity',
+                          fig_size: typing.Optional[typing.Tuple[float, float]] = None,
+                          ext: str = 'pdf',
+                          show: bool = False,
+                          use_offset: typing.Optional[bool] = None,
+                          x_label_rotation: typing.Union[float, int] = 0.0,
+                          title: typing.Optional[str] = None,
+                          **kwargs: typing.Any) -> None:
+        """Plot the state parity graph for a given key.
+
+        Note that if the data points are randomized the user should provide X values
+        to sort the points and plot the graph correctly.
+
+        :param key: The key of the data to plot
+        :param x_values: The sequence with X values for the graph
+        :param x_label: X-axis label
+        :param y_label: Y-axis label
+        :param fig_size: The figure size
+        :param ext: Output file extension
+        :param show: Show the figure in a popup window (execution blocks until the window is closed)
+        :param use_offset: Use offset for the X-axis
+        :param x_label_rotation: Rotation of the X-axis labels in degrees
+        :param title: Title of the plot
+        :param kwargs: Keyword arguments for the plot function
+        """
+        assert isinstance(key, str)
+        assert isinstance(x_values, (collections.abc.Sequence, np.ndarray)) or x_values is None
+        assert isinstance(x_label, str) or x_label is None
+        assert isinstance(y_label, str) or y_label is None
+        assert isinstance(ext, str)
+        assert isinstance(show, bool)
+        assert isinstance(use_offset, bool) or use_offset is None
+        assert isinstance(x_label_rotation, (float, int))
+        assert isinstance(title, str) or title is None
+        assert hasattr(self, 'raw'), 'Provided data source does not contain required raw data (DAX<0.4)'
+
+        # Get the state probabilities associated with the provided key
+        state_probabilities = np.asarray(self.raw_to_state_parities(
+            self.raw[key], state_detection_threshold=self.state_detection_threshold))
+
+        if not state_probabilities.size:
+            # No data to plot
+            return
+
+        if x_values is None:
+            # Generate generic X values
+            x_values = np.arange(state_probabilities.size)
+        else:
+            # Sort data based on the given x values
+            x_values = np.asarray(x_values)
+            ind = x_values.argsort()
+            x_values = x_values[ind]
+            state_probabilities = state_probabilities[ind]
+
+        # Plotting defaults
+        kwargs.setdefault('marker', 'o')
+        kwargs.setdefault('linestyle', '')
+
+        # Lazy import
+        import matplotlib.pyplot as plt
+
+        # Plot
+        fig, ax = plt.subplots(figsize=fig_size)
+        ax.plot(x_values, state_probabilities, **kwargs)
+
+        # Plot formatting
+        ax.set_xlabel(x_label)
+        ax.set_ylabel(y_label)
+        ax.ticklabel_format(axis='x', scilimits=(0, 1), useOffset=use_offset)
+        ax.tick_params(axis='x', labelrotation=x_label_rotation)
+        if title is not None:
+            ax.set_title(title)
+
+        # Save, show, and close figure
+        file_name = self._file_name_generator(self.STATE_PARITY_PLOT_FILE_FORMAT.format(key=key), ext)
+        fig.savefig(file_name, bbox_inches='tight')
+        if show:
+            plt.show()
+        plt.close(fig)
+
+    def plot_all_state_parities(self, **kwargs: typing.Any) -> None:
+        """Plot state parity graphs for all keys available in the data.
+
+        Note that if the data points are randomized the user should provide X values
+        to sort the points and plot the graph correctly (``x_values`` kwarg).
+
+        :param kwargs: Keyword arguments passed to :func:`plot_state_parity`
+        """
+        for key in self.keys:
+            self.plot_state_parity(key, **kwargs)

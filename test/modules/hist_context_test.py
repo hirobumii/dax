@@ -771,10 +771,7 @@ class HistogramAnalyzerTestCase(unittest.TestCase):
             self.assertListEqual(ref, list(res), 'Histograms did not converted correctly to mean counts')
 
     def test_raw_to_states(self):
-        num_bits = 3
-        num_states = num_bits ** 2
         threshold = 2
-
         raw = [
             [[], [], [], []],
             [[], [5, 5, 5], [6, 7, 0], [], ],
@@ -782,7 +779,6 @@ class HistogramAnalyzerTestCase(unittest.TestCase):
             [[6, 7, 0], [1, 2, 0], [5, 5, 5], ],
             [[True, True, False], [False, False, False], [True, True, True], ],
         ]
-        assert all(all(all(u < num_states for u in t) for t in s) for s in raw)
 
         # Calculate reference using the string conversion method
         ref = [[int(''.join('1' if p > threshold or p is True else '0' for p in reversed(points)), base=2)
@@ -803,7 +799,6 @@ class HistogramAnalyzerTestCase(unittest.TestCase):
             [[6, 7, 0], [1, 2, 0], [1, 2, 0], [5, 5, 5], ],
             [[True, True, False], [False, False, False], [False, False, False], [True, True, True], ],
         ]
-        assert all(all(all(u < num_states for u in t) for t in s) for s in raw)
         ref = [
             {},
             {0b111: 1.0},
@@ -828,8 +823,6 @@ class HistogramAnalyzerTestCase(unittest.TestCase):
             [[6, 7, 0], [1, 2, 0], [1, 2, 0], [5, 5, 5], ],
             [[True, True, False], [False, False, False], [False, False, False], [True, True, True], ],
         ]
-        assert all(all(all(u < num_states for u in t) for t in s) for s in raw)
-
         ref_sparse = [
             {},
             {0b111: 1.0},
@@ -858,8 +851,6 @@ class HistogramAnalyzerTestCase(unittest.TestCase):
             [[6, 7, 0], [1, 2, 0], [1, 2, 0], [5, 5, 5], ],
             [[True, True, False], [False, False, False], [False, False, False], [True, True, True], ],
         ]
-        assert all(all(all(u < num_states for u in t) for t in s) for s in raw)
-
         ref_sparse = [
             {},
             {0b111: 1.0},
@@ -877,46 +868,64 @@ class HistogramAnalyzerTestCase(unittest.TestCase):
             self.assertListEqual(a, b, 'Flat state probabilities did not matched reference')
 
     def test_raw_to_state_parity(self):
-        num_bits = 3
-        num_states = num_bits ** 2
         threshold = 2
-
         raw = [
             [[], [], [], []],
+            [[0], [0], [0], [0]],
             [[], [5, 5, 5], [5, 5, 5], [], ],
             [[5, 6, 0], [5, 7, 0], [6, 6, 0], ],
             [[6, 7, 5], [3, 7, 6], [5, 4, 7], ],
             [[True, True, False], [True, True, False], [True, True, False], ],
             [[True, True, True], [True, True, False], [False, False, False], [True, False, False]],
         ]
-        assert all(all(all(u < num_states for u in t) for t in s) for s in raw)
 
         # Reference
-        ref = [0, 1, -1, 1, -1, 0]
+        ref = [0, 1, -1, 1, -1, 1, 0]
 
         results = [HistogramAnalyzer.raw_to_state_parity(r, threshold) for r in raw]
         self.assertListEqual(results, ref, 'Parity did not matched reference')
 
     def test_raw_to_state_parities(self):
-        num_bits = 3
-        num_states = num_bits ** 2
         threshold = 2
-
         raw = [
             [[], [], [], []],
+            [[0], [0], [0], [0]],
             [[], [5, 5, 5], [5, 5, 5], [], ],
             [[5, 6, 0], [5, 7, 0], [6, 6, 0], ],
             [[6, 7, 5], [3, 7, 6], [5, 4, 7], ],
             [[True, True, False], [True, True, False], [True, True, False], ],
             [[True, True, True], [True, True, False], [False, False, False], [True, False, False]],
         ]
-        assert all(all(all(u < num_states for u in t) for t in s) for s in raw)
 
         # Reference
-        ref = [0, 1, -1, 1, -1, 0]
+        ref = [0, 1, -1, 1, -1, 1, 0]
 
         results = HistogramAnalyzer.raw_to_state_parities(raw, threshold)
         self.assertListEqual(results, ref, 'Parities did not matched reference')
+
+    def test_raw_to_state_parities_filtered(self):
+        threshold = 1
+        raw = [
+            [[0, 0, 8], [11, 0, 0], [12, 0, 0], [0, 0, 3], [0, 0, 12], [0, 0, 5], [0, 0, 8], [0, 0, 0]],
+            [[6, 0, 0], [6, 0, 0], [3, 0, 0], [0, 0, 11], [0, 0, 7], [8, 0, 0], [0, 0, 7], [0, 0, 7]],
+            [[0, 0, 0], [0, 0, 0], [0, 0, 0], [8, 0, 0], [0, 0, 6], [9, 0, 0], [6, 0, 0], [0, 0, 12]],
+            [[0, 0, 0], [7, 0, 5], [0, 0, 8], [0, 0, 7], [0, 0, 0], [0, 0, 0], [12, 0, 0], [0, 0, 7]],
+            [[0, 0, 0], [0, 0, 9], [12, 0, 10], [8, 0, 3], [0, 0, 0], [16, 0, 10], [0, 0, 0], [4, 0, 12]],
+            [[13, 0, 6], [10, 0, 4], [0, 0, 0], [9, 0, 8], [8, 0, 9], [5, 0, 12], [7, 0, 0], [0, 0, 0]],
+            [[0, 0, 0], [11, 0, 0], [1, 0, 0], [15, 0, 15], [5, 0, 4], [8, 1, 10], [7, 0, 9], [9, 0, 7]],
+            [[0, 0, 0], [0, 0, 0], [0, 0, 0], [6, 0, 6], [10, 0, 5], [7, 0, 8], [16, 0, 5], [12, 0, 8]],
+        ]
+
+        # Reference
+        ref = [-0.75, -1.0, -0.25, 0.0, 0.75, 0.75, 0.75, 1.0]
+
+        # Define raw and filtered raw data
+        raw = np.asarray(raw)
+        raw_filtered = raw[:, :, [0, 2]]
+
+        for r in [raw, raw_filtered]:
+            results = HistogramAnalyzer.raw_to_state_parities(r, threshold)
+            self.assertListEqual(results, ref, 'Parities did not matched reference')
 
     def _generate_hdf5_data(self, *, keep_raw=True, add_legacy=False, binary_measurements=False):
         num_histograms = 8

@@ -1279,13 +1279,14 @@ class HistogramAnalyzer:
 
     @classmethod
     @functools.lru_cache(None)
-    def _state_to_parity_sign(cls, num_bits: int, state: int) -> int:
-        # Get the number of ones from the minimal length bitstring
-        ones = bin(state).count('1', 2)
-        # Derive the number of zeroes
-        zeroes = num_bits - ones
-        # Return parity sign based on number of zeroes
-        return -1 if zeroes & 1 else 1
+    def _state_to_parity_sign(cls, state: int) -> int:
+        # Calculate binary parity (i.e. number of ones in the binary state)
+        parity = 0
+        while state != 0:
+            parity ^= state & 0x1
+            state >>= 1
+        # Convert binary parity to parity sign
+        return -1 if parity else 1
 
     @classmethod
     def raw_to_state_parity(cls, raw: typing.Sequence[typing.Sequence[RAW_T]],
@@ -1303,10 +1304,8 @@ class HistogramAnalyzer:
             for point in raw if len(point)  # Use len() to also work on np.ndarray
         ])
 
-        # Obtain the number of bits and states
-        num_bits = max((len(r) for r in raw), default=0)
         # Return parity
-        return sum(cls._state_to_parity_sign(num_bits, k) * v for k, v in state_probability.items())
+        return sum(cls._state_to_parity_sign(k) * v for k, v in state_probability.items())
 
     @classmethod
     def raw_to_state_parities(cls, raw: typing.Sequence[typing.Sequence[typing.Sequence[RAW_T]]],
@@ -1321,10 +1320,8 @@ class HistogramAnalyzer:
         # Get the state probabilities as dicts
         state_probabilities = cls.raw_to_state_probabilities(raw, state_detection_threshold=state_detection_threshold)
 
-        # Obtain the number of bits and states
-        num_bits = max((len(h) for r in raw for h in r), default=0)
         # Return parities
-        return [sum(cls._state_to_parity_sign(num_bits, k) * v for k, v in p.items()) for p in state_probabilities]
+        return [sum(cls._state_to_parity_sign(k) * v for k, v in p.items()) for p in state_probabilities]
 
     """Plotting functions"""
 

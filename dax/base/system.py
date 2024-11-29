@@ -580,6 +580,21 @@ class DaxHasSystem(DaxHasKey, abc.ABC):
         else:
             self.logger.debug('Post-initialization finished')
 
+    @artiq.language.core.host_only
+    def dax_init(self) -> None:
+        """Initialize the DAX components using the current object as the root.
+
+        When initializing, first the :func:`init` function of child objects are called in hierarchical order.
+        The :func:`init` function of this object is called last.
+        Finally, all :func:`post_init` functions are called in the same order.
+        """
+
+        # Perform DAX initialization
+        self.logger.debug('Starting DAX initialization...')
+        self._init_system()
+        self._post_init_system()
+        self.logger.debug('Finished DAX initialization')
+
     @abc.abstractmethod
     def init(self) -> None:  # pragma: no cover
         """Override this method to access the dataset (r/w), initialize devices, and record DMA traces.
@@ -896,13 +911,6 @@ class DaxSystem(DaxModuleBase):
 
     @artiq.language.core.host_only
     def dax_init(self) -> None:
-        """Initialize the DAX system.
-
-        When initializing, first the :func:`init` function of child objects are called in hierarchical order.
-        The :func:`init` function of this system is called last.
-        Finally, all :func:`post_init` functions are called in the same order.
-        """
-
         # Store system information in local archive
         self.set_dataset('dax/system_id', self.SYS_ID, archive=True)
         self.set_dataset('dax/system_version', self.SYS_VER, archive=True)
@@ -912,11 +920,8 @@ class DaxSystem(DaxModuleBase):
             for k, v in dax.util.git.get_repository_info().as_dict().items():
                 self.set_dataset(f'dax/git_{k}', v, archive=True)
 
-        # Perform system initialization
-        self.logger.debug('Starting DAX system initialization...')
-        self._init_system()
-        self._post_init_system()
-        self.logger.debug('Finished DAX system initialization')
+        # Call super
+        super().dax_init()
 
     def init(self) -> None:
         pass

@@ -1,4 +1,3 @@
-import typing
 import contextlib
 
 from artiq.experiment import *
@@ -29,7 +28,7 @@ class _ServoExperiment(DaxServo, HasEnvironment):
         self.device_setup_done = True
 
     @kernel
-    def run_point(self, point, index):  # type: (typing.Any, typing.Any) -> None  # pragma: no cover
+    def run_point(self, point, index):
         self.result += point.foo
         point.foo += 1  # Mutate the point
         self.stop_servo()
@@ -61,7 +60,7 @@ class ServoKernelTestCase(test.hw_test.HardwareTestCase):
     def test_run_exception(self):
         class Env(_ServoExperiment):
             @kernel
-            def run_point(self, point, index):  # type: (typing.Any, typing.Any) -> None  # pragma: no cover
+            def run_point(self, point, index):
                 raise RuntimeError
 
         # Attributes only sync if there is no exception in the kernel

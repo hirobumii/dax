@@ -1,5 +1,6 @@
 import unittest
 import collections
+import collections.abc
 import typing
 import itertools
 import numpy as np
@@ -103,13 +104,16 @@ class _MockScanEmpty(_MockScan1):
 
 class _MockScan2(_MockScan1):
     BAR = 30
+    SCAN_KEY_BAR = 'bar'
+    RANDOMIZE_BAR = True
 
     def build_scan(self) -> None:
         super(_MockScan2, self).build_scan()
         self._add_scan()
 
     def _add_scan(self):
-        self.add_scan('bar', 'bar', Scannable(RangeScan(1, self.BAR, self.BAR, randomize=True)))
+        self.add_scan(self.SCAN_KEY_BAR, self.SCAN_KEY_BAR,
+                      Scannable(RangeScan(1, self.BAR, self.BAR, randomize=self.RANDOMIZE_BAR)))
 
 
 class _MockScan2Static(_MockScan2):
@@ -441,6 +445,12 @@ class Scan1TestCase(unittest.TestCase):
         self.scan.run()
         points = self.scan.get_scan_points()
         self.assertIn(self.scan.SCAN_KEY, points)
+
+    def test_get_scan_keys(self):
+        keys = self.scan.get_scan_keys()
+        self.assertIsInstance(keys, collections.abc.Sequence)
+        self.assertIn(self.scan.SCAN_KEY, keys)
+        self.assertSetEqual(set(keys), set(self.scan.get_scannables()))
 
     def test_get_scannables(self):
         scannables = self.scan.get_scannables()
@@ -850,16 +860,21 @@ class Scan2TestCase(Scan1TestCase):
         self.scan.run()
         points = self.scan.get_scan_points()
         self.assertIn(self.scan.SCAN_KEY, points)
-        self.assertIn('bar', points)
+        self.assertIn(self.scan.SCAN_KEY_BAR, points)
         self.assertEqual(len(points[self.scan.SCAN_KEY]), self.scan.FOO * self.scan.BAR)
-        self.assertEqual(len(points['bar']), self.scan.FOO * self.scan.BAR)
+        self.assertEqual(len(points[self.scan.SCAN_KEY_BAR]), self.scan.FOO * self.scan.BAR)
+
+    def test_get_scan_keys(self):
+        super().test_get_scan_keys()
+        keys = self.scan.get_scan_keys()
+        self.assertIn(self.scan.SCAN_KEY_BAR, keys)
+        self.assertSetEqual(set(keys), set(self.scan.get_scannables()))
 
     def test_get_scannables(self):
+        super().test_get_scannables()
         scannables = self.scan.get_scannables()
-        self.assertIn(self.scan.SCAN_KEY, scannables)
-        self.assertIn('bar', scannables)
-        self.assertEqual(len(scannables[self.scan.SCAN_KEY]), self.scan.FOO)
-        self.assertEqual(len(scannables['bar']), self.scan.BAR)
+        self.assertIn(self.scan.SCAN_KEY_BAR, scannables)
+        self.assertEqual(len(scannables[self.scan.SCAN_KEY_BAR]), self.scan.BAR)
 
 
 class Scan2StaticTestCase(Scan2TestCase):

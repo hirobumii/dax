@@ -556,6 +556,14 @@ class DaxScan(dax.base.control_flow.DaxControlFlow, abc.ABC):
             return collections.OrderedDict((key, []) for key in self._dax_scan_scannables)
 
     @host_only
+    def get_scan_keys(self) -> typing.Sequence[str]:
+        """Get the scan keys.
+
+        :return: An ordered sequence of scan keys (based on the scan order)
+        """
+        return list(self._dax_scan_scannables.keys())
+
+    @host_only
     def get_scannables(self) -> typing.OrderedDict[str, typing.List[typing.Any]]:
         """Get the scan points without product.
 

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import abc
 import typing
+import enum
 import itertools
 import collections
 import collections.abc
@@ -20,7 +21,7 @@ import dax.base.control_flow
 import dax.util.artiq
 import dax.util.artiq_version
 
-__all__ = ['DaxScan', 'DaxScanReader', 'DaxScanChain', 'DaxScanZip']
+__all__ = ['DaxScanIndexType', 'DaxScan', 'DaxScanReader', 'DaxScanChain', 'DaxScanZip']
 
 _S_T = typing.Union[ScanObject, typing.Sequence[typing.Any]]  # Scan object type
 _M_T = typing.Callable[[typing.Any], typing.Any]  # Map function for keys in points
@@ -32,6 +33,27 @@ else:
     _SD_T = collections.OrderedDict
 
 
+class DaxScanIndexType(enum.IntEnum):
+    """Enum for selecting scan index type."""
+
+    DISABLE = False
+    """Disable scan index."""
+    ENABLE = True
+    """Enable scan index."""
+    FLAG = enum.auto()
+    """Enable scan index and replace with boolean flags to indicate if a scannable has changed value."""
+    INDEX_FLAG = enum.auto()
+    """Enable scan index with both indices and flags as a tuple."""
+
+
+def _flag_generator(period: int, length: int) -> typing.Generator[bool, None, None]:
+    """Generator for flags."""
+    for _ in range(length):
+        yield True
+        for _ in range(period - 1):
+            yield False
+
+
 class _ScanProductGenerator:
     """Generator class for a cartesian product of scans.
 
@@ -41,7 +63,8 @@ class _ScanProductGenerator:
     _keys: typing.Sequence[str]
     _scans: typing.Sequence[_S_T]
     _enable_point: bool
-    _enable_index: bool
+    _enable_index: DaxScanIndexType
+    _length: typing.Optional[int]
 
     class _ScanItem:
         kernel_invariants: typing.Set[str]
@@ -68,17 +91,15 @@ class _ScanProductGenerator:
         pass
 
     class ScanIndex(_ScanItem):
-        def __init__(self, **kwargs: int):
-            # Convert all values and call super
-            super(_ScanProductGenerator.ScanIndex, self).__init__(**{k: np.int32(v) for k, v in kwargs.items()})
+        pass
 
     def __init__(
-            self,
-            scans: _SD_T,
-            *,
-            enable_point: bool = True,
-            enable_index: bool = True,
-            randomize_index: bool = False
+        self,
+        scans: _SD_T,
+        *,
+        enable_point: bool = True,
+        enable_index: typing.Union[bool, DaxScanIndexType] = DaxScanIndexType.ENABLE,
+        randomize_index: bool = False
     ):
         """Create a new scan product generator.
 
@@ -96,7 +117,8 @@ class _ScanProductGenerator:
         """
         assert isinstance(scans, collections.OrderedDict), 'Scans must be of type OrderedDict'
         assert isinstance(enable_point, bool), 'The enable point flag must be of type bool'
-        assert isinstance(enable_index, bool), 'The enable index flag must be of type bool'
+        assert isinstance(enable_index, (bool, DaxScanIndexType)), \
+            'The enable index flag must be of type bool or DaxScanIndexType'
         assert isinstance(randomize_index, bool), 'The randomize index flag must be of type bool'
 
         # Unpack scan tuples
@@ -104,8 +126,10 @@ class _ScanProductGenerator:
         self._scans = list(scans.values())
         # Store flags
         self._enable_point = enable_point
-        self._enable_index = enable_index
+        self._enable_index = DaxScanIndexType(enable_index)
         self._randomize_index = randomize_index
+        # Store internal state
+        self._length = None
 
     def _point_generator(self) -> typing.Iterator[ScanPoint]:
         """Returns a generator for scan points."""
@@ -115,47 +139,85 @@ class _ScanProductGenerator:
         else:
             # Create one empty scan point
             sp = self.ScanPoint()
-            for _ in range(np.prod([len(s) for s in self._scans])):
+            for _ in range(len(self)):
                 # Yield the empty scan point object for all
                 yield sp
 
+    def _get_flags(self) -> typing.Sequence[typing.Iterator[bool]]:
+        # Create flag generators
+        length = len(self)
+        period = 1
+        flags = []
+        for s in reversed(self._scans):
+            flags.append(_flag_generator(period, length))
+            period *= len(s)
+        flags.reverse()
+
+        return flags
+
+    def _get_indexables(self) -> typing.Sequence[typing.Sequence[int]]:
+        # Create list with indices for each scan
+        indexables = [list(range(len(s))) for s in self._scans]
+
+        if self._randomize_index:
+            # Shuffle randomized indices where needed
+            for s, i in zip(self._scans, indexables):
+                if getattr(s, 'randomize', None):  # Dynamically get attribute to circumvent typing issues
+                    seed = getattr(s, 'seed', None)  # Dynamically get attribute to circumvent typing issues
+                    if seed is None:
+                        raise ValueError('Cannot randomize indices without explicit seed (e.g. seed=time.time())')
+                    else:
+                        if dax.util.artiq_version.ARTIQ_MAJOR_VERSION >= 7:
+                            random.Random(seed).shuffle(i)
+                        else:  # pragma: no cover
+                            # This used to be the shuffle method used in ARTIQ 6 and earlier
+                            # https://github.com/m-labs/artiq/commit/329c5c1af80757918eddba21be3afafd0cf19281
+                            rng = random.Random(seed)
+                            random.shuffle(i, rng.random)
+
+        # Return indexables
+        return indexables
+
     def _index_generator(self) -> typing.Iterator[ScanIndex]:
         """Returns a generator for scan indices."""
-        if self._enable_index:
-            # Create list with indices for each scan
-            indexables = [list(range(len(s))) for s in self._scans]
+        if self._enable_index is DaxScanIndexType.DISABLE:
+            # Yield the empty scan index object for all
+            si = self.ScanIndex()  # Create one empty scan index and reuse object
+            for _ in range(len(self)):
+                yield si
 
-            if self._randomize_index:
-                # Shuffle randomized indices where needed
-                for s, i in zip(self._scans, indexables):
-                    if getattr(s, 'randomize', None):  # Dynamically get attribute to circumvent typing issues
-                        seed = getattr(s, 'seed', None)  # Dynamically get attribute to circumvent typing issues
-                        if seed is None:
-                            raise ValueError('Cannot randomize indices without explicit seed (e.g. seed=time.time())')
-                        else:
-                            if dax.util.artiq_version.ARTIQ_MAJOR_VERSION >= 7:
-                                random.Random(seed).shuffle(i)
-                            else:  # pragma: no cover
-                                # This used to be the shuffle method used in ARTIQ 6 and earlier
-                                # https://github.com/m-labs/artiq/commit/329c5c1af80757918eddba21be3afafd0cf19281
-                                rng = random.Random(seed)
-                                random.shuffle(i, rng.random)
+        elif self._enable_index is DaxScanIndexType.ENABLE:
+            # Yield a scan index object for every set of indices (i.e. the product of indexables)
+            for indices in itertools.product(*self._get_indexables()):
+                yield self.ScanIndex(**{k: np.int32(v) for k, v in zip(self._keys, indices)})
 
-            for indices in itertools.product(*indexables):
-                # Yield a scan index object for every set of indices
-                yield self.ScanIndex(**{k: v for k, v in zip(self._keys, indices)})
+        elif self._enable_index is DaxScanIndexType.FLAG:
+            # Yield a scan index object for every set of flags
+            for flags in zip(*self._get_flags()):
+                yield self.ScanIndex(**{k: v for k, v in zip(self._keys, flags)})
+
+        elif self._enable_index is DaxScanIndexType.INDEX_FLAG:
+            # Yield a scan index object for every set of indices/flags
+            for indices, flags in zip(itertools.product(*self._get_indexables()), zip(*self._get_flags())):
+                yield self.ScanIndex(**{k: (np.int32(i), f) for k, i, f in zip(self._keys, indices, flags)})
 
         else:
-            # Create one empty scan index
-            si = self.ScanIndex()
-            for _ in range(np.prod([len(s) for s in self._scans])):
-                # Yield the empty scan index object for all
-                yield si
+            # Index type not implemented
+            raise NotImplementedError(self._enable_index)
 
     def __iter__(self) -> typing.Iterator[typing.Tuple[ScanPoint, ScanIndex]]:
         """Returns a generator that returns tuples of a scan point and a scan index."""
         # Storing a list of tuples instead of two list hopefully results in better data locality
         return zip(self._point_generator(), self._index_generator())
+
+    def __len__(self) -> int:
+        """Get the total length of the scan product."""
+        if self._length is None:
+            # Calculate length
+            self._length = int(np.prod([len(s) for s in self._scans]))  # Cast to int for typing
+
+        # Return length
+        return self._length
 
 
 class DaxScan(dax.base.control_flow.DaxControlFlow, abc.ABC):
@@ -204,8 +266,9 @@ class DaxScan(dax.base.control_flow.DaxControlFlow, abc.ABC):
     The :func:`run_point` function has access to a point and an index argument.
     Users can disable the point or index argument to reduce the memory footprint of the experiment.
     The :attr:`ENABLE_SCAN_POINT` and :attr:`ENABLE_SCAN_INDEX` attributes can be used to configure this behavior.
-    By default, both are enabled.
-    When the point or index is disabled, the passed point or index argument will be empty.
+    By default, both are enabled. When the point or index is disabled, the passed point or index argument will be empty.
+    :attr:`ENABLE_SCAN_INDEX` can be configured either with a bool or an enum :class:`DaxScanIndexType`.
+    See :class:`DaxScanIndexType` for additional options and features for the index.
     The index argument is normally sequential to indicate how far the scan has progressed for a certain dimension.
     The index can also be randomized if the scan (i.e. dimension) is randomized using :attr:`RANDOMIZE_SCAN_INDEX`.
     See its documentation for detailed information on how to use this feature.
@@ -227,8 +290,8 @@ class DaxScan(dax.base.control_flow.DaxControlFlow, abc.ABC):
 
     ENABLE_SCAN_POINT: typing.ClassVar[bool] = True
     """Flag to enable the point argument in the run_point() function."""
-    ENABLE_SCAN_INDEX: typing.ClassVar[bool] = True
-    """Flag to enable the index argument in the run_point() function."""
+    ENABLE_SCAN_INDEX: typing.ClassVar[typing.Union[bool, DaxScanIndexType]] = DaxScanIndexType.ENABLE
+    """Flag to configure the index argument in the run_point() function."""
     RANDOMIZE_SCAN_INDEX: typing.ClassVar[bool] = False
     """Flag to randomize scan index if scan is randomized.
 
@@ -272,7 +335,8 @@ class DaxScan(dax.base.control_flow.DaxControlFlow, abc.ABC):
         assert isinstance(self.INFINITE_SCAN_ARGUMENT, bool), 'Infinite scan argument flag must be of type bool'
         assert isinstance(self.INFINITE_SCAN_DEFAULT, bool), 'Infinite scan default flag must be of type bool'
         assert isinstance(self.ENABLE_SCAN_POINT, bool), 'Enable scan point flag must be of type bool'
-        assert isinstance(self.ENABLE_SCAN_INDEX, bool), 'Enable scan index flag must be of type bool'
+        assert isinstance(self.ENABLE_SCAN_INDEX, (bool, DaxScanIndexType)), \
+            'Enable scan index flag must be of type bool or DaxScanIndexType'
         assert isinstance(self.RANDOMIZE_SCAN_INDEX, bool), 'Randomize scan index flag must be of type bool'
         assert isinstance(self.SCAN_GROUP, str), 'Scan group must be of type str'
         assert isinstance(self.SCAN_KEY_FORMAT, str), 'Scan key format must be of type str'

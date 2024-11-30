@@ -9,7 +9,7 @@ import pathlib
 
 from artiq.experiment import *
 
-from dax.base.scan import DaxScan, DaxScanReader, DaxScanChain, DaxScanZip
+from dax.base.scan import DaxScanIndexType, DaxScan, DaxScanReader, DaxScanChain, DaxScanZip
 from dax.base.system import DaxSystem
 from dax.util.artiq import get_managers
 from dax.util.output import temp_dir
@@ -114,6 +114,11 @@ class _MockScan2(_MockScan1):
     def _add_scan(self):
         self.add_scan(self.SCAN_KEY_BAR, self.SCAN_KEY_BAR,
                       Scannable(RangeScan(1, self.BAR, self.BAR, randomize=self.RANDOMIZE_BAR)))
+
+
+class _MockScan2NoRandomize(_MockScan2):
+    RANDOMIZE_FOO = False
+    RANDOMIZE_BAR = False
 
 
 class _MockScan2Static(_MockScan2):
@@ -234,55 +239,145 @@ class _MockScanInfiniteNoArgument(_MockScanInfinite):
         self.counter['run_point'] += 1
 
 
-class _MockScanDisablePoint(_MockScan1):
+class _MockScanDisablePoint(_MockScan2NoRandomize):
     ENABLE_SCAN_POINT = False
 
     def run_point(self, point, index):
-        assert index.foo is not None
-        try:
-            assert point.foo is not None  # Should raise AttributeError
-        except AttributeError:
-            pass
-        else:
-            assert False, 'Accessing point did not raise'
+        for key in self.get_scan_keys():
+            assert isinstance(getattr(index, key), np.int32)
+            try:
+                assert getattr(point, key) is not None  # Should raise AttributeError
+            except AttributeError:
+                pass
+            else:
+                assert False, 'Accessing point did not raise'
 
         # Call super
         super().run_point(point, index)
 
 
-class _MockScanDisableIndex(_MockScan1):
+class _MockScanDisableIndex(_MockScan2NoRandomize):
     ENABLE_SCAN_INDEX = False
 
     def run_point(self, point, index):
-        assert point.foo is not None
-        try:
-            assert index.foo is not None  # Should raise AttributeError
-        except AttributeError:
-            pass
-        else:
-            assert False, 'Accessing index did not raise'
+        for key in self.get_scan_keys():
+            assert getattr(point, key) is not None
+            try:
+                assert getattr(index, key) is not None  # Should raise AttributeError
+            except AttributeError:
+                pass
+            else:
+                assert False, 'Accessing index did not raise'
 
         # Call super
         super().run_point(point, index)
 
 
-class _MockScanDisablePointIndex(_MockScan1):
+class _MockScanDisablePointIndex(_MockScan2NoRandomize):
     ENABLE_SCAN_POINT = False
     ENABLE_SCAN_INDEX = False
 
     def run_point(self, point, index):
-        try:
-            assert point.foo is not None  # Should raise AttributeError
-        except AttributeError:
-            pass
-        else:
-            assert False, 'Accessing point did not raise'
-        try:
-            assert index.foo is not None  # Should raise AttributeError
-        except AttributeError:
-            pass
-        else:
-            assert False, 'Accessing index did not raise'
+        for key in self.get_scan_keys():
+            try:
+                assert getattr(point, key) is not None  # Should raise AttributeError
+            except AttributeError:
+                pass
+            else:
+                assert False, 'Accessing point did not raise'
+            try:
+                assert getattr(index, key) is not None  # Should raise AttributeError
+            except AttributeError:
+                pass
+            else:
+                assert False, 'Accessing index did not raise'
+
+        # Call super
+        super().run_point(point, index)
+
+
+class _MockScanIndexTypeDisable(_MockScan2NoRandomize):
+    ENABLE_SCAN_INDEX = DaxScanIndexType.DISABLE
+
+    def run_point(self, point, index):
+        for key in self.get_scan_keys():
+            assert getattr(point, key) is not None
+            try:
+                assert getattr(index, key) is not None  # Should raise AttributeError
+            except AttributeError:
+                pass
+            else:
+                assert False, 'Accessing index did not raise'
+
+        # Call super
+        super().run_point(point, index)
+
+
+class _MockScanIndexTypeEnable(_MockScan2NoRandomize):
+    ENABLE_SCAN_INDEX = DaxScanIndexType.ENABLE
+
+    def run_point(self, point, index):
+        for key in self.get_scan_keys():
+            assert getattr(point, key) is not None
+            assert isinstance(getattr(index, key), np.int32)
+
+        # Call super
+        super().run_point(point, index)
+
+
+class _MockScanIndexTypeFlag(_MockScan2NoRandomize):
+    ENABLE_SCAN_INDEX = DaxScanIndexType.FLAG
+
+    def host_enter(self) -> None:
+        # Call super
+        super().host_enter()
+        # Dict for last point
+        self._last_point = {k: None for k in self.get_scan_keys()}
+
+    def run_point(self, point, index):
+        for key in self.get_scan_keys():
+            p = getattr(point, key)
+            assert p is not None
+            f = getattr(index, key)
+            assert isinstance(f, bool)
+            # Check if the flag correctly represents a change in point value
+            last = self._last_point[key]  # Pull last value
+            self._last_point[key] = p  # Store new value
+            assert f == (last != p)  # If the point changed, the flag should be True
+
+        # Check static truths
+        assert index.bar is True  # Bar is the last scan dimension and changes for every point
+
+        # Call super
+        super().run_point(point, index)
+
+
+class _MockScanIndexTypeIndexFlag(_MockScan2NoRandomize):
+    ENABLE_SCAN_INDEX = DaxScanIndexType.INDEX_FLAG
+
+    def host_enter(self) -> None:
+        # Call super
+        super().host_enter()
+        # Dict for last value (point, index)
+        self._last_value = {k: (None, None) for k in self.get_scan_keys()}
+
+    def run_point(self, point, index):
+        for key in self.get_scan_keys():
+            # Check types
+            p = getattr(point, key)
+            assert p is not None
+            assert isinstance(getattr(index, key), tuple)
+            i, f = getattr(index, key)
+            assert isinstance(i, np.int32)
+            assert isinstance(f, bool)
+            # Check if the flag correctly represents a change in point/index values
+            p_last, i_last = self._last_value[key]  # Pull last values
+            self._last_value[key] = p, i  # Store new values
+            assert f == (p_last != p) == (i_last != i)  # If the point/index changed, the flag should be True
+
+        # Check static truths
+        _, bar_f = index.bar
+        assert bar_f is True  # Bar is the last scan dimension and changes for every point
 
         # Call super
         super().run_point(point, index)
@@ -1064,10 +1159,18 @@ class DisablePointIndexScanTestCase(unittest.TestCase):
 
     def test_scan_length(self):
         # Create scan objects
-        scan_ref = _MockScan1(self.managers)
-        scan_test: typing.List[_MockScan1] = [
+        scan_ref = _MockScan2NoRandomize(self.managers)
+        scan_test: typing.List[_MockScan2NoRandomize] = [
             cls(self.managers)
-            for cls in [_MockScanDisablePoint, _MockScanDisableIndex, _MockScanDisablePointIndex]
+            for cls in [
+                _MockScanDisablePoint,
+                _MockScanDisableIndex,
+                _MockScanDisablePointIndex,
+                _MockScanIndexTypeDisable,
+                _MockScanIndexTypeEnable,
+                _MockScanIndexTypeFlag,
+                _MockScanIndexTypeIndexFlag,
+            ]
         ]
 
         # Verify if scans had the same length and point values
@@ -1079,10 +1182,18 @@ class DisablePointIndexScanTestCase(unittest.TestCase):
 
     def test_scan_run(self):
         # Create scan objects
-        scan_ref = _MockScan1(self.managers)
-        scan_test: typing.List[_MockScan1] = [
+        scan_ref = _MockScan2NoRandomize(self.managers)
+        scan_test: typing.List[_MockScan2NoRandomize] = [
             cls(self.managers)
-            for cls in [_MockScanDisablePoint, _MockScanDisableIndex, _MockScanDisablePointIndex]
+            for cls in [
+                _MockScanDisablePoint,
+                _MockScanDisableIndex,
+                _MockScanDisablePointIndex,
+                _MockScanIndexTypeDisable,
+                _MockScanIndexTypeEnable,
+                _MockScanIndexTypeFlag,
+                _MockScanIndexTypeIndexFlag,
+            ]
         ]
 
         # Create counter reference
@@ -1092,7 +1203,7 @@ class DisablePointIndexScanTestCase(unittest.TestCase):
             'host_setup': 1,
             '_dax_control_flow_setup': 1,
             'device_setup': 1,
-            'run_point': scan_ref.FOO,
+            'run_point': scan_ref.FOO * scan_ref.BAR,
             'device_cleanup': 1,
             '_dax_control_flow_cleanup': 1,
             'host_cleanup': 1,

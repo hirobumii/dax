@@ -7,7 +7,7 @@ import numpy as np
 import artiq.coredevice.edge_counter
 
 from dax.experiment import *
-from dax.interfaces.detection import DetectionInterface
+from dax.interfaces.detection import PmtArrayInterface
 from dax.util.ccb import get_ccb_tool, CcbTool, CcbToolBase
 from dax.util.artiq import is_kernel
 from dax.util.units import time_to_str
@@ -301,7 +301,7 @@ class _PmtMonitorBase(DaxClient, Experiment, abc.ABC):
         :return: A list with :class:`EdgeCounter` objects
         """
         # Obtain the detection interface
-        detection = self.registry.find_interface(DetectionInterface)  # type: ignore[misc]
+        detection = self.registry.find_interface(PmtArrayInterface)  # type: ignore[misc]
         # Return its PMT array
         return detection.get_pmt_array()
 

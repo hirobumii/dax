@@ -10,7 +10,7 @@ import math
 
 from dax.experiment import *
 from dax.interfaces.data_context import DataContextInterface, DataContextError, RAW_T
-from dax.interfaces.detection import DetectionInterface
+from dax.interfaces.detection import StateDetectionThresholdInterface
 from dax.util.ccb import get_ccb_tool
 from dax.util.output import FileNameGenerator, BaseFileNameGenerator
 from dax.util.units import UnitsFormatter
@@ -30,7 +30,7 @@ class HistogramContext(DaxModule, DataContextInterface):
     The HistogramContext object can directly be passed to the user which can use it as a context
     or call its additional functions.
 
-    Note that the histogram context requires a :class:`DetectionInterface` in your system.
+    Note that the histogram context requires a :class:`StateDetectionThresholdInterface` in your system.
     This class implements the :class:`DataContextInterface`.
 
     The histogram context objects manages all result values, but the user is responsible for tracking
@@ -179,7 +179,7 @@ class HistogramContext(DaxModule, DataContextInterface):
 
     def post_init(self) -> None:
         # Obtain the state detection threshold
-        detection = self.registry.find_interface(DetectionInterface)  # type: ignore[misc]
+        detection = self.registry.find_interface(StateDetectionThresholdInterface)  # type: ignore[misc]
         self._default_state_detection_threshold = detection.get_state_detection_threshold()
         self._state_detection_threshold = self._default_state_detection_threshold
         self.update_kernel_invariants('_default_state_detection_threshold', '_state_detection_threshold')
@@ -195,7 +195,7 @@ class HistogramContext(DaxModule, DataContextInterface):
         functions. Hence, the threshold can still be changed on the host while the kernel is running.
 
         Note that this configuration is not persistent. Persistent changes to this setting should be handled in the
-        implementation of the :class:`DetectionInterface`.
+        implementation of the :class:`StateDetectionThresholdInterface`.
         """
         assert isinstance(threshold, (int, np.int32)), 'Threshold must be of type int/np.int32'
         self._state_detection_threshold = threshold
@@ -205,7 +205,7 @@ class HistogramContext(DaxModule, DataContextInterface):
         """Reset the state detection threshold to its default.
 
         This function resets the state detection threshold to its default value, which is the value obtained from the
-        :class:`DetectionInterface`.
+        :class:`StateDetectionThresholdInterface`.
         """
         self._state_detection_threshold = self._default_state_detection_threshold
 
@@ -918,7 +918,7 @@ class HistogramAnalyzer:
             if state_detection_threshold is None:
                 try:
                     # Obtain the state detection threshold
-                    detection = source.registry.find_interface(DetectionInterface)  # type: ignore[misc]
+                    detection = source.registry.find_interface(StateDetectionThresholdInterface)  # type: ignore[misc]
                     self.state_detection_threshold = detection.get_state_detection_threshold()
                 except LookupError:
                     # Fallback on no state detection threshold

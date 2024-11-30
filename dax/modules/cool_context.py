@@ -2,7 +2,7 @@ import typing
 import numpy as np
 
 from dax.experiment import *
-from dax.interfaces.detection import DetectionInterface
+from dax.interfaces.detection import PmtArrayInterface
 from dax.modules.hist_context import HistogramAnalyzer
 from dax.util.ccb import get_ccb_tool
 
@@ -23,8 +23,6 @@ class CoolContext(DaxModule):
     does not archive data.
     The CoolContext object can directly be passed to the user which can use it as a context
     or call its additional functions.
-
-    Note that the cool context requires a :class:`DetectionInterface` in your system.
     """
 
     HISTOGRAM_PLOT_KEY_FORMAT: typing.ClassVar[str] = 'plot.{base}.cool_context.histogram'
@@ -286,7 +284,7 @@ class CoolContextCounter(CoolContext):
     That information can be used to detect ion loss.
     The counting mechanism used in this context is capable of running in the kernel for fast decision making.
 
-    Note that this context requires a :class:`DetectionInterface` in your system.
+    Note that this context requires a :class:`PmtArrayInterface` in your system.
     """
 
     COUNT_THRESHOLD_KEY: typing.ClassVar[str] = 'count_threshold'
@@ -324,7 +322,7 @@ class CoolContextCounter(CoolContext):
         # Call super
         super().post_init()
         # Allocate memory for counts
-        detection = self.registry.find_interface(DetectionInterface)  # type: ignore[misc]
+        detection = self.registry.find_interface(PmtArrayInterface)  # type: ignore[misc]
         self._counter = [0] * len(detection.get_pmt_array())
 
     @rpc(flags={'async'})
@@ -391,7 +389,7 @@ class CoolContextCounter(CoolContext):
         :param counter_threshold: The counter threshold
         :return: The number of counters that are >= than the given counter threshold (i.e. number of lost ions)
         """
-        # Initialze the number of lost ions to zero
+        # Initialize the number of lost ions to zero
         num_lost_ions = 0
 
         for c in self._counter:

@@ -1045,6 +1045,76 @@ class DaxHasSystemTestCase(unittest.TestCase):
                     self.assertIn(key, hk.kernel_invariants)
                 self.assertNotIn('registry', hk.kernel_invariants)
 
+    def test_dax_init(self):
+        class InitTestComponent(dax.base.system.DaxHasSystem):
+
+            def __init__(self, managers_or_parent, *args, **kwargs):
+                # Take key and core attributes from parent
+                self._take_parent_key_attributes(managers_or_parent)
+                self._take_parent_core_attributes(managers_or_parent)
+                # Call super
+                super().__init__(managers_or_parent, *args, **kwargs)
+
+            def build(self, *args, **kwargs) -> None:
+                # Call super
+                super().build(*args, **kwargs)
+                # Initialize flags
+                self.init_count = self.post_init_count = 0
+
+            def init(self) -> None:
+                self.init_count += 1
+
+            def post_init(self) -> None:
+                self.post_init_count += 1
+
+        class InitTestRoot(dax.base.system.DaxSystem):  # Use a DaxSystem for simplicity as this is a valid root node
+            SYS_ID = "init_test_root"
+            SYS_VER = 0
+
+            def build(self, *args, **kwargs) -> None:
+                # Call super
+                super().build(*args, **kwargs)
+                # Initialize flags
+                self.init_count = self.post_init_count = 0
+
+            def init(self) -> None:
+                self.init_count += 1
+
+            def post_init(self) -> None:
+                self.post_init_count += 1
+
+        # Set up tree
+        root = InitTestRoot(self.managers)
+        l1 = InitTestComponent(root, name="l1", system_key="l1")
+        l2 = InitTestComponent(l1, name="l2", system_key="l2")
+
+        # Call DAX init on l2
+        l2.dax_init()
+        self.assertEqual(root.init_count, 0)
+        self.assertEqual(root.post_init_count, 0)
+        self.assertEqual(l1.init_count, 0)
+        self.assertEqual(l1.post_init_count, 0)
+        self.assertEqual(l2.init_count, 1)
+        self.assertEqual(l2.post_init_count, 1)
+
+        # Call DAX init on l1
+        l1.dax_init()
+        self.assertEqual(root.init_count, 0)
+        self.assertEqual(root.post_init_count, 0)
+        self.assertEqual(l1.init_count, 1)
+        self.assertEqual(l1.post_init_count, 1)
+        self.assertEqual(l2.init_count, 2)
+        self.assertEqual(l2.post_init_count, 2)
+
+        # Call DAX init on root
+        root.dax_init()
+        self.assertEqual(root.init_count, 1)
+        self.assertEqual(root.post_init_count, 1)
+        self.assertEqual(l1.init_count, 2)
+        self.assertEqual(l1.post_init_count, 2)
+        self.assertEqual(l2.init_count, 3)
+        self.assertEqual(l2.post_init_count, 3)
+
 
 class DaxModuleBaseTestCase(unittest.TestCase):
     """Tests DaxHasKey, DaxHasSystem, DaxModuleBase, DaxModule, and DaxSystem.

@@ -20,6 +20,8 @@ class _TestSystem(DaxSystem):
 
 
 class BSCBuildTestCaseModule(unittest.TestCase):
+    '''Test different build options for the BinaryStateControllerModule'''
+
     def setUp(self) -> None:
         self.managers = get_managers()
         self.s = _TestSystem(self.managers)
@@ -68,9 +70,9 @@ class BSCBuildRealtimeTestCase(BSCBuildTestCaseModule):
 
 class _TestSystemBSCModule(_TestSystem):
     state: TBool = False
-    set_ctr: TInt32 = 0
-    set_safety_ctr: TInt32 = 0
-    realtime_ctr: TInt32 = 0
+    set_ctr: TInt32 = 0  # counts the number of times set_cb is called
+    set_safety_ctr: TInt32 = 0  # counts the number of times set_safety_cb is called
+    realtime_ctr: TInt32 = 0  # counts the number of times set_cb is called with realtime=True
 
     BSC = BinaryStateController
 
@@ -181,13 +183,13 @@ class BinaryStateControllerTestCaseModule(dax.sim.test_case.PeekTestCase):
     def assert_realtime_counter(self, expect) -> None:
         self.assertEqual(self.s.realtime_ctr, expect if self.COUNT_REALTIME else 0, 'Realtime counter not correct')
 
-    # def test_init(self) -> None:
-    #     self.assertEqual(self.s.set_ctr, 0, 'Initial set counter is not 0')
-    #     self.expect(self.s.ttl, 'state', 'x')
-    #     self.s.dax_init()
-    #     self.expect(self.s.ttl, 'state', 'x')
-    #     self.bsc.init_kernel()
-    #     self.expect(self.s.ttl, 'state', self.DEFAULT_STATE)
+    def test_init(self) -> None:
+        self.assertEqual(self.s.set_ctr, 0, 'Initial set counter is not 0')
+        self.expect(self.s.ttl, 'state', 'x')
+        self.s.dax_init()
+        self.expect(self.s.ttl, 'state', 'x')
+        self.bsc.init_kernel()
+        self.expect(self.s.ttl, 'state', self.DEFAULT_STATE)
 
     def reset_counters(self) -> None:
         self.s.set_ctr = 0
@@ -217,6 +219,7 @@ class BinaryStateControllerTestCaseModule(dax.sim.test_case.PeekTestCase):
 
     def test_update_datasets(self) -> None:
         self.s.dax_init()
+        # default state
         for state in (True, False):
             prev_default_state = self.bsc.default_state()
             self.bsc.store_default_state(state)
@@ -230,6 +233,7 @@ class BinaryStateControllerTestCaseModule(dax.sim.test_case.PeekTestCase):
             self.assertEqual(self.bsc.default_state(), state,
                              'Default state member not set after init')
 
+        # default pulse duration
         for pulse_duration in [numpy.random.uniform(10 * us, 1 * s) for _ in range(self.N_TESTS)]:
             prev_default_pulse_duration = self.bsc.default_pulse_duration()
             self.bsc.store_default_pulse_duration(pulse_duration)
@@ -259,6 +263,7 @@ class BinaryStateControllerTestCaseModule(dax.sim.test_case.PeekTestCase):
                 pulse_duration), self.mu_almost_equal_n_digits,
                 'Default pulse duration_mu member not set after init')
 
+        # default pulse duration_mu
         for pulse_duration_mu in [numpy.random.uniform(1, 999999999) for _ in range(self.N_TESTS)]:
             pulse_duration = int(pulse_duration_mu)
             prev_default_pulse_duration = self.bsc.default_pulse_duration_mu()
@@ -300,6 +305,7 @@ class BinaryStateControllerTestCaseModule(dax.sim.test_case.PeekTestCase):
             self.bsc.store_default_pulse_duration_mu(0)
 
     def _test_set_base(self, set_function, state, set_function_kwargs={}) -> None:
+        # Call the set_function, check the ttl state and the set counter
         self.reset_counters()
         set_function(**set_function_kwargs, **self.REALTIME_KWARGS)
         self.state_ctr += 1
@@ -319,8 +325,11 @@ class BinaryStateControllerTestCaseModule(dax.sim.test_case.PeekTestCase):
         self._test_set_base(self.bsc.off, False)
 
     def _test_safety_base(self, safety_function, safety_state, safety_func_kwargs={}) -> None:
+        # Call the safety_function, check the ttl state and the set counter
+        # Test twice, once for when the state is already on, and once for when the state is already off
         self.reset_counters()
         for state in (True, False):
+            # Set the state and check the initial
             self.bsc.set_state(state, **self.REALTIME_KWARGS)
             self.state_ctr += 1
             self.expect(self.s.ttl, 'state', state)
@@ -332,6 +341,7 @@ class BinaryStateControllerTestCaseModule(dax.sim.test_case.PeekTestCase):
                 self.assertEqual(self.s.set_ctr, self.state_ctr, 'Set counter not incremented')
                 self.assertEqual(self.s.set_safety_ctr, self.safety_state_ctr, 'Safety set counter incremented')
 
+            # call the safety function and check the conditions
             safety_function(**safety_func_kwargs)
             self.safety_state_ctr += 1
             self.expect(self.s.ttl, 'state', safety_state)
@@ -346,7 +356,7 @@ class BinaryStateControllerTestCaseModule(dax.sim.test_case.PeekTestCase):
     def test_safety_set(self) -> None:
         # Safety Set
         for state in (True, False):
-            self._test_safety_base(self.bsc.safety_set, True, {'state': True})
+            self._test_safety_base(self.bsc.safety_set, state, {'state': state})
 
     def test_safety_off(self) -> None:
         self._test_safety_base(self.bsc.safety_off, False)
@@ -355,6 +365,7 @@ class BinaryStateControllerTestCaseModule(dax.sim.test_case.PeekTestCase):
         self._test_safety_base(self.bsc.safety_on, True)
 
     def _test_pulse_base(self, pulse_function, pulse_on_state, pulse_kwargs={}) -> None:
+        # Call the pulse_function, check the ttl state and the set counter
         self.reset_counters()
         for duration in [numpy.random.uniform(10 * ns, 1 * s) for _ in range(self.N_TESTS)]:
             self.bsc.set_state(not pulse_on_state, **self.REALTIME_KWARGS)
@@ -385,7 +396,8 @@ class BinaryStateControllerTestCaseModule(dax.sim.test_case.PeekTestCase):
     def test_pulse_set_false(self) -> None:
         self._test_pulse_base(self.bsc.pulse, False, {'pulse_state': False})
 
-    def _test_pulse_base_mu(self, pulse_function, pulse_on_state, pulse_kwargs={}) -> None:
+    def _test_pulse_mu_base(self, pulse_function, pulse_on_state, pulse_kwargs={}) -> None:
+        # Call the pulse_function, check the ttl state and the set counter
         self.reset_counters()
         for duration_mu in [int(numpy.random.uniform(1, 999999999)) for _ in range(self.N_TESTS)]:
             self.bsc.set_state(not pulse_on_state, **self.REALTIME_KWARGS)
@@ -400,21 +412,22 @@ class BinaryStateControllerTestCaseModule(dax.sim.test_case.PeekTestCase):
             self.assert_realtime_counter(self.s.set_ctr)
 
     def test_pulse_on_mu(self) -> None:
-        self._test_pulse_base_mu(self.bsc.pulse_on_mu, True)
+        self._test_pulse_mu_base(self.bsc.pulse_on_mu, True)
 
     def test_pulse_off_mu(self) -> None:
-        self._test_pulse_base_mu(self.bsc.pulse_off_mu, False)
+        self._test_pulse_mu_base(self.bsc.pulse_off_mu, False)
 
     def test_pulse_set_default_mu(self) -> None:
-        self._test_pulse_base_mu(self.bsc.pulse_mu, True)
+        self._test_pulse_mu_base(self.bsc.pulse_mu, True)
 
     def test_pulse_set_true_mu(self) -> None:
-        self._test_pulse_base_mu(self.bsc.pulse_mu, True, {'pulse_state': True})
+        self._test_pulse_mu_base(self.bsc.pulse_mu, True, {'pulse_state': True})
 
     def test_pulse_set_false_mu(self) -> None:
-        self._test_pulse_base_mu(self.bsc.pulse_mu, False, {'pulse_state': False})
+        self._test_pulse_mu_base(self.bsc.pulse_mu, False, {'pulse_state': False})
 
     def test_all(self) -> None:
+        # call a random permutation of the test functions
         test_functions = [self.test_update_datasets,
                           self.test_set,
                           self.test_on,

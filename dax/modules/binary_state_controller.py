@@ -10,16 +10,17 @@ from dax.util.artiq import is_kernel
 class BinaryStateControllerBase(DaxHasSystem):
     """A Module for controlling systems that have binary 'On/Off' states
     Implements Symmetric and Asymmetric operations on/off/pulse
-    _set_cb must have one argument of type bool
-    _set_safety_cb must have one argument of type bool"""
+    a `_set_cb` must be provided.
+    This calback function is called to set the state of the system,
+    and takes one argument of type `bool` which defines the state to set to"""
     __CB_T = typing.Callable[[bool, bool], None]  # Callback function type
 
     _set_cb: __CB_T
     _set_safety_cb: __CB_T
     _default_state = False
-    _default_pulse_duration_mu: TInt64
+    _default_pulse_duration_mu: int
 
-    _build_default_pulse_duration: TFloat
+    _build_default_pulse_duration: float
 
     # System dataset keys
     DEFAULT_PULSE_DURATION_KEY = "default_pulse_duration"
@@ -45,15 +46,15 @@ class BinaryStateControllerBase(DaxHasSystem):
 
         if set_safety_cb is None:
             set_safety_cb = set_cb
-        assert callable(set_safety_cb)
-        assert callable(set_cb)
+        assert callable(set_safety_cb), f'expected callable, got {type(set_safety_cb)}'
+        assert callable(set_cb), f'expected callable, got {type(set_cb)}'
 
         # Store build parameters
         self._set_cb = set_cb  # type: ignore
         self._set_safety_cb = set_safety_cb  # type: ignore
-
         self._set_default_state(default_state)
-        # store default pulse duration to mamber var because we don't have core.seconds_to_mu in build phase
+
+        # store default pulse duration to member var because we don't have core.seconds_to_mu in build phase
         self._build_default_pulse_duration = default_pulse_duration
 
         self.update_kernel_invariants("_set_cb", "_set_safety_cb", "_default_state",
@@ -61,7 +62,7 @@ class BinaryStateControllerBase(DaxHasSystem):
 
     @host_only
     def init(self, force: bool = False, **kwargs) -> None:
-        # Set default pulse duration based on build parameter (unable to run this in build)
+        # Set default pulse duration using build parameter (unable to run this in build)
         self._set_default_pulse_duration(self._build_default_pulse_duration)
 
         # Fetch default values from dataset
@@ -73,6 +74,7 @@ class BinaryStateControllerBase(DaxHasSystem):
 
     @kernel
     def init_kernel(self):
+        self.core.break_realtime()
         self.reset()
 
     @host_only
@@ -93,7 +95,7 @@ class BinaryStateControllerBase(DaxHasSystem):
     @host_only
     def fetch_default_pulse_duration(self, default: float = None) -> float:  # type: ignore[assignment]
         """Fetch the default pulse duration from the dataset
-        :param default: default value if the key is not found
+        :param default: default value if the key is not found, if `None` the class default_pulse_duration is used
         """
         if default is None:
             default = self.default_pulse_duration()
@@ -183,52 +185,64 @@ class BinaryStateControllerBase(DaxHasSystem):
 
     @kernel
     def reset(self):
-        """Reset to default state"""
+        """Reset to default state
+        calls _set_cb with the default state
+        """
         self.set_state(state=self._default_state)
 
     @kernel
     def set_state(self, state: TBool):
         """Set state (asymmetric operation).
         :param state: State to set
+        calls _set_cb
         """
         self._set_cb(state)  # type: ignore
 
     @kernel
     def on(self):
-        """Turn on (asymmetric operation)."""
-        self.set_state(True)
+        """Turn on (asymmetric operation).
+        calls _set_cb with state=True
+        """
+        self.set_state(state=True)
 
     @kernel
     def off(self):
-        """Turn off (asymmetric operation)."""
-        self.set_state(False)
+        """Turn off (asymmetric operation).
+        calls _set_cb with state=False
+        """
+        self.set_state(state=False)
 
     @kernel
     def safety_set(self, state: TBool):
         """Set state using safety function (asymmetric operation).
         :param state: State to set
+        calls _set_safety_cb
         """
-        self._set_safety_cb(state)  # type: ignore
+        self._set_safety_cb(state=state)  # type: ignore
 
     @kernel
     def safety_off(self):
-        """Turn off the system safely (add delay to avoid RTIO Underflow)"""
+        """Turn off the system safely (add delay to avoid RTIO Underflow)
+        calls _set_safety_cb with state=False
+        """
         self.core.break_realtime()
-        self.safety_set(False)
+        self.safety_set(state=False)
         self.core.wait_until_mu(now_mu())
 
     @kernel
     def safety_on(self):
-        """Turn on the system safely (add delay to avoid RTIO Underflow)"""
+        """Turn on the system safely (add delay to avoid RTIO Underflow)
+        calls _set_safety_cb with state=True
+        """
         self.core.break_realtime()
-        self.safety_set(True)
+        self.safety_set(state=True)
         self.core.wait_until_mu(now_mu())
 
     @kernel
-    def pulse_on_mu(self, duration_mu: TInt64):
-        """Pulse for a given period of time (symmetric operation).
-
-        :param duration_mu: The pulse duration in machine units
+    def pulse_on_mu(self, duration_mu: TInt64 = 0):
+        """Pulse on for a given period of time (symmetric operation).
+        :param duration_mu: The pulse duration in machine units, use default duration if <= 0
+        calls _set_cb
         """
         self.pulse_mu(duration_mu, pulse_state=True)
 
@@ -236,14 +250,15 @@ class BinaryStateControllerBase(DaxHasSystem):
     def pulse_on(self, duration: TFloat = 0.0):
         """Pulse on for a given period of time (symmetric operation).
         :param duration: The pulse duration, use default duration if <= 0
+        calls _set_cb
         """
         self.pulse_on_mu(self.core.seconds_to_mu(duration))
 
     @kernel
-    def pulse_off_mu(self, duration_mu: TInt64):
+    def pulse_off_mu(self, duration_mu: TInt64 = 0):
         """Pulse for a given period of time (symmetric operation).
-
-        :param duration_mu: The pulse duration in machine units
+        :param duration_mu: The pulse duration in machine units, use default duration if <= 0
+        calls _set_cb
         """
         self.pulse_mu(duration_mu, pulse_state=False)
 
@@ -251,18 +266,19 @@ class BinaryStateControllerBase(DaxHasSystem):
     def pulse_off(self, duration: TFloat = 0.0):
         """Pulse off for a given period of time (symmetric operation).
         :param duration: The pulse duration, use default duration if <= 0
+        calls _set_cb
         """
         self.pulse_off_mu(self.core.seconds_to_mu(duration))
 
     @kernel
-    def pulse_mu(self, duration_mu: TInt64, pulse_state: TBool = True):
+    def pulse_mu(self, duration_mu: TInt64 = 0, pulse_state: TBool = True):
         """Pulse for a given period of time (symmetric operation).
-
-        :param duration_mu: The pulse duration in machine units
+        :param duration_mu: The pulse duration in machine units, use default duration if <= 0
         :param pulse_state: The state to pulse to. Returns to the opposite state
+        calls _set_cb
         """
         if duration_mu <= 0:
-            # Use default cooling time
+            # Use default pulse duration
             duration_mu = self._default_pulse_duration_mu
         try:
             # Switch devices
@@ -287,8 +303,12 @@ class BinaryStateControllerModule(BinaryStateControllerBase, DaxModule):
 
 class BinaryStateControllerRealtimeBase(BinaryStateControllerBase):
     """A Module for controlling systems that have binary 'On/Off' states and realtime compensation
-    _set_cb must have two arguments of type bool and bool
-    _set_safety_cb must have two arguments of type bool and bool
+    Implements Symmetric and Asymmetric operations on/off/pulse
+    a `_set_cb` must be provided.
+    This calback function is called to set the state of the system,
+    and takes two arguments
+    1. bool: state to set
+    2. bool: realtime compensation flag
     """
     __CB_T_REALTIME = typing.Callable[[bool, bool, bool], None]  # Callback function type
     _set_cb: __CB_T_REALTIME  # type: ignore[assignment]
@@ -298,6 +318,7 @@ class BinaryStateControllerRealtimeBase(BinaryStateControllerBase):
     def reset(self, realtime: TBool = False):
         """Reset to default state
         :param realtime: :const:`True` to compensate for switch turnon latency
+        calls _set_cb with the default state
         """
         self.set_state(state=self._default_state, realtime=realtime)
 
@@ -306,6 +327,7 @@ class BinaryStateControllerRealtimeBase(BinaryStateControllerBase):
         """Set state (asymmetric operation).
         :param state: State to set
         :param realtime: :const:`True` to compensate for switch turnon latency
+        calls _set_cb
         """
         self._set_cb(state, realtime)  # type: ignore
 
@@ -313,6 +335,7 @@ class BinaryStateControllerRealtimeBase(BinaryStateControllerBase):
     def safety_set(self, state: TBool):
         """Set state using safety function (asymmetric operation).
         :param state: State to set
+        calls _set_safety_cb
         """
         self._set_safety_cb(state, False)  # type: ignore
 
@@ -320,6 +343,7 @@ class BinaryStateControllerRealtimeBase(BinaryStateControllerBase):
     def on(self, realtime: TBool = False):
         """Turn on (asymmetric operation).
         :param realtime: :const:`True` to compensate for switch turnon latency
+        calls _set_cb with state=True
         """
         self.set_state(True, realtime=realtime)
 
@@ -327,14 +351,16 @@ class BinaryStateControllerRealtimeBase(BinaryStateControllerBase):
     def off(self, realtime: TBool = False):
         """Turn off (asymmetric operation).
         :param realtime: :const:`True` to compensate for switch turnon latency
+        calls _set_cb with state=False
         """
         self.set_state(False, realtime=realtime)
 
     @kernel
-    def pulse_on_mu(self, duration_mu: TInt64, realtime: TBool = False):
+    def pulse_on_mu(self, duration_mu: TInt64 = 0, realtime: TBool = False):
         """Pulse for a given period of time (symmetric operation).
-        :param duration_mu: The pulse duration in machine units
+        :param duration_mu: The pulse duration in machine units, use default duration if <= 0
         :param realtime: :const:`True` to compensate for programming
+        calls _set_cb
         """
         self.pulse_mu(duration_mu, pulse_state=True, realtime=realtime)
 
@@ -343,14 +369,15 @@ class BinaryStateControllerRealtimeBase(BinaryStateControllerBase):
         """Pulse on for a given period of time (symmetric operation).
         :param duration: The pulse duration, use default duration if <= 0
         :param realtime: :const:`True` to compensate for programming latencies
+        calls _set_cb
         """
         self.pulse_on_mu(self.core.seconds_to_mu(duration), realtime=realtime)
 
     @kernel
-    def pulse_off_mu(self, duration_mu: TInt64, realtime: TBool = False):
+    def pulse_off_mu(self, duration_mu: TInt64 = 0, realtime: TBool = False):
         """Pulse for a given period of time (symmetric operation).
 
-        :param duration_mu: The pulse duration in machine units
+        :param duration_mu: The pulse duration in machine units, use default duration if <= 0
         :param realtime: :const:`True` to compensate for programming
         """
         self.pulse_mu(duration_mu, pulse_state=False, realtime=realtime)
@@ -360,11 +387,12 @@ class BinaryStateControllerRealtimeBase(BinaryStateControllerBase):
         """Pulse off for a given period of time (symmetric operation).
         :param duration: The pulse duration, use default duration if <= 0
         :param realtime: :const:`True` to compensate for programming latencies
+        calls _set_cb
         """
         self.pulse_off_mu(self.core.seconds_to_mu(duration), realtime=realtime)
 
     @kernel
-    def pulse_mu(self, duration_mu: TInt64, pulse_state: TBool = True, realtime: TBool = False):
+    def pulse_mu(self, duration_mu: TInt64 = 0, pulse_state: TBool = True, realtime: TBool = False):
         """Pulse for a given period of time (symmetric operation).
 
         :param duration: The pulse duration in machine units, use default duration if <= 0
@@ -389,6 +417,7 @@ class BinaryStateControllerRealtimeBase(BinaryStateControllerBase):
         :param duration: The pulse duration, use default duration if <= 0
         :param pulse_state: The state to pulse to. Returns to the opposite state
         :param realtime: :const:`True` to compensate for programming latencies
+        calls _set_cb
         """
         self.pulse_mu(self.core.seconds_to_mu(duration), pulse_state=pulse_state, realtime=realtime)
 

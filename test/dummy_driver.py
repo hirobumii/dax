@@ -9,7 +9,7 @@ class DummyDriver:
 
         :param simulation: Simulation flag should come from a test parameter to be able to run test on real device
         """
-        self.simulation = simulation
+        self._simulation = simulation
 
     def ping(self):
         return True
@@ -23,13 +23,17 @@ class DummyDriver:
     def __exit__(self, *_):
         pass
 
+    def is_simulation(self):
+        return self._simulation
+
 
 def main():
     parser = argparse.ArgumentParser()
+    parser.add_argument("--simulation", "-s", action="store_true")
     simple_network_args(parser, default_port=3000)
     args = parser.parse_args()
 
-    with DummyDriver() as driver:
+    with DummyDriver(simulation=args.simulation) as driver:
         simple_server_loop({"dummy_driver": driver}, bind_address_from_args(args), args.port)
 
 

@@ -1,10 +1,13 @@
 import sys
 import unittest
 
+import dax.sim
+import dax.sim.coredevice.controller
 import dax.util.artiq
 import dax.util.controller
 
 from test.dummy_driver import DummyDriver
+from test.environment import CI_ENABLED
 from test.network import find_free_port
 
 
@@ -50,6 +53,50 @@ class ControllerTestCase(unittest.TestCase):
         finally:
             lca.close()
 
+    def test_lca_ddb(self):
+        ddb = dax.sim.enable_dax_sim({
+            'core': {
+                'type': 'local',
+                'module': 'artiq.coredevice.core',
+                'class': 'Core',
+                'arguments': {'host': None, 'ref_period': 1e-9}
+            },
+            'core_cache': {
+                'type': 'local',
+                'module': 'artiq.coredevice.cache',
+                'class': 'CoreCache'
+            },
+            'core_dma': {
+                'type': 'local',
+                'module': 'artiq.coredevice.dma',
+                'class': 'CoreDMA'
+            },
+            "lca": {
+                "type": "local",
+                "module": "dax.util.controller",
+                "class": "LocalControllerAdapter",
+                "arguments": {
+                    "controller_module": DummyDriver.__module__,
+                    "controller_class": DummyDriver.__name__,
+                    "arguments": {},
+                    "is_context": False,
+                }
+            },
+        }, enable=True, output="null", moninj_service=False)
+        managers = dax.util.artiq.get_managers(ddb)
+
+        # Unpack managers
+        device_mgr, _, _, _ = managers
+        # Get ddb
+        ddb = device_mgr.get_device_db()
+        assert ddb
+        # Test device
+        device = device_mgr.get("lca")
+        assert isinstance(device, dax.sim.coredevice.controller.LocalControllerAdapter)
+        assert device.ping()
+        assert device.is_simulation()
+
+    @unittest.skipUnless(CI_ENABLED, 'Not in a CI environment, skipping slow test')
     def test_sca(self):
         sca = dax.util.controller.SubprocessControllerAdapter(
             None,
@@ -61,3 +108,47 @@ class ControllerTestCase(unittest.TestCase):
             assert sca.ping()
         finally:
             sca.close()
+
+    @unittest.skipUnless(CI_ENABLED, 'Not in a CI environment, skipping slow test')
+    def test_sca_ddb(self):
+        ddb = dax.sim.enable_dax_sim({
+            'core': {
+                'type': 'local',
+                'module': 'artiq.coredevice.core',
+                'class': 'Core',
+                'arguments': {'host': None, 'ref_period': 1e-9}
+            },
+            'core_cache': {
+                'type': 'local',
+                'module': 'artiq.coredevice.cache',
+                'class': 'CoreCache'
+            },
+            'core_dma': {
+                'type': 'local',
+                'module': 'artiq.coredevice.dma',
+                'class': 'CoreDMA'
+            },
+            "sca": {
+                "type": "local",
+                "module": "dax.util.controller",
+                "class": "SubprocessControllerAdapter",
+                "arguments": {
+                    "host": "127.0.0.1",  # Run on IPv4 for testing in docker
+                    "port": find_free_port(),
+                    "command": f"{sys.executable} -m {DummyDriver.__module__} -p {{port}} --bind {{bind}} "
+                               "--no-localhost-bind",
+                }
+            },
+        }, enable=True, output="null", moninj_service=False)
+        managers = dax.util.artiq.get_managers(ddb)
+
+        # Unpack managers
+        device_mgr, _, _, _ = managers
+        # Get ddb
+        ddb = device_mgr.get_device_db()
+        assert ddb
+        # Test device
+        device = device_mgr.get("sca")
+        assert isinstance(device, dax.sim.coredevice.controller.SubprocessControllerAdapter)
+        assert device.ping()
+        assert device.is_simulation()

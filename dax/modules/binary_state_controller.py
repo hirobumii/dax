@@ -299,9 +299,6 @@ class BinaryStateControllerRealtimeBase(BinaryStateControllerBase):
     1. :const:`bool` state to set
     2. :const:`bool` realtime compensation flag
     """
-    __CB_T_REALTIME = typing.Callable[[bool, bool, bool], None]  # Callback function type
-    _set_cb: __CB_T_REALTIME
-    _set_safety_cb: __CB_T_REALTIME
 
     @kernel
     def reset(self, realtime: TBool = False):
@@ -320,7 +317,7 @@ class BinaryStateControllerRealtimeBase(BinaryStateControllerBase):
         :param realtime: :const:`True` to compensate for switch turnon latency
         calls ``_set_cb``
         """
-        self._set_cb(state, realtime)  # type: ignore
+        self._set_cb(state, realtime)
 
     @kernel
     def safety_set(self, state: TBool):
@@ -329,7 +326,7 @@ class BinaryStateControllerRealtimeBase(BinaryStateControllerBase):
         :param state: State to set
         calls ``_set_safety_cb``
         """
-        self._set_safety_cb(state, False)  # type: ignore
+        self._set_safety_cb(state, False)
 
     @portable
     def on(self, realtime: TBool = False):

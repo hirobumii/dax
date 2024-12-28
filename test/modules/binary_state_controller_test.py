@@ -200,109 +200,63 @@ class BinaryStateControllerTestCaseModule(dax.sim.test_case.PeekTestCase):
 
     def test_datasets_initial(self) -> None:
         self.s.dax_init()
-        self.assertEqual(self.bsc.fetch_default_state(), self.DEFAULT_STATE,
+        self.assertEqual(self.bsc.get_default_state(), self.DEFAULT_STATE,
                          'Default state dataset not set')
-        self.assertEqual(self.bsc.default_state(), self.DEFAULT_STATE,
+        self.assertEqual(self.bsc.default_state, self.DEFAULT_STATE,
                          'Default state member not set')
-        self.assertAlmostEqual(self.bsc.fetch_default_pulse_duration(), self.DEFAULT_PULSE_DURATION,
+        self.assertAlmostEqual(self.bsc.get_default_pulse_duration(), self.DEFAULT_PULSE_DURATION,
                                self.seconds_almost_equal_n_digits,
                                'Default pulse duration dataset not set')
-        self.assertAlmostEqual(self.bsc.default_pulse_duration(), self.DEFAULT_PULSE_DURATION,
+        self.assertAlmostEqual(self.bsc.default_pulse_duration, self.DEFAULT_PULSE_DURATION,
                                self.seconds_almost_equal_n_digits,
                                'Default pulse duration member not set')
-        self.assertAlmostEqual(self.bsc.fetch_default_pulse_duration_mu(), self.s.core.seconds_to_mu(
-            self.DEFAULT_PULSE_DURATION), self.mu_almost_equal_n_digits,
-            'Default pulse duration_mu dataset not set')
-        self.assertAlmostEqual(self.bsc.default_pulse_duration_mu(), self.s.core.seconds_to_mu(
-            self.DEFAULT_PULSE_DURATION), self.mu_almost_equal_n_digits,
-            'Default pulse duration_mu member not set')
+        self.assertAlmostEqual(self.bsc.default_pulse_duration_mu, self.s.core.seconds_to_mu(
+                               self.DEFAULT_PULSE_DURATION), self.mu_almost_equal_n_digits,
+                               'Default pulse duration_mu member not set')
 
     def test_update_datasets(self) -> None:
         self.s.dax_init()
         # default state
         for state in (True, False):
-            prev_default_state = self.bsc.default_state()
-            self.bsc.store_default_state(state)
-            self.assertEqual(self.bsc.fetch_default_state(), state,
+            self.bsc.update_default_state(state)
+            self.assertEqual(self.bsc.get_default_state(), state,
                              'Default state dataset not set')
-            self.assertEqual(self.bsc.default_state(), prev_default_state,
-                             'Default state member set by dataset store')
+            self.assertEqual(self.bsc.default_state, state,
+                             'Default state member not set by dataset store')
             self.s.dax_init()
-            self.assertEqual(self.bsc.fetch_default_state(), state,
+            self.assertEqual(self.bsc.get_default_state(), state,
                              'Default state dataset not set')
-            self.assertEqual(self.bsc.default_state(), state,
+            self.assertEqual(self.bsc.default_state, state,
                              'Default state member not set after init')
 
         # default pulse duration
         for pulse_duration in [numpy.random.uniform(10 * us, 1 * s) for _ in range(self.N_TESTS)]:
-            prev_default_pulse_duration = self.bsc.default_pulse_duration()
-            self.bsc.store_default_pulse_duration(pulse_duration)
-            self.assertAlmostEqual(self.bsc.fetch_default_pulse_duration(), pulse_duration,
+            self.bsc.update_default_pulse_duration(pulse_duration)
+            self.assertAlmostEqual(self.bsc.get_default_pulse_duration(), pulse_duration,
                                    self.seconds_almost_equal_n_digits,
                                    'Default pulse duration dataset not set')
-            self.assertAlmostEqual(self.bsc.default_pulse_duration(), prev_default_pulse_duration,
+            self.assertAlmostEqual(self.bsc.default_pulse_duration, pulse_duration,
                                    self.seconds_almost_equal_n_digits,
-                                   'Default pulse duration member set by dataset store')
-            self.assertAlmostEqual(self.bsc.fetch_default_pulse_duration_mu(), self.s.core.seconds_to_mu(
-                pulse_duration), self.mu_almost_equal_n_digits,
-                'Default pulse duration_mu dataset not set')
-            self.assertAlmostEqual(self.bsc.default_pulse_duration_mu(), self.s.core.seconds_to_mu(
-                prev_default_pulse_duration), self.mu_almost_equal_n_digits,
-                'Default pulse duration_mu member set by dataset store')
+                                   'Default pulse duration member not set by dataset store')
+            self.assertAlmostEqual(self.bsc.default_pulse_duration_mu, self.s.core.seconds_to_mu(
+                                   pulse_duration), self.mu_almost_equal_n_digits,
+                                   'Default pulse duration_mu member not set by dataset store')
             self.s.dax_init()
-            self.assertAlmostEqual(self.bsc.fetch_default_pulse_duration(), pulse_duration,
+            self.assertAlmostEqual(self.bsc.get_default_pulse_duration(), pulse_duration,
                                    self.seconds_almost_equal_n_digits,
                                    'Default pulse duration dataset not set')
-            self.assertAlmostEqual(self.bsc.default_pulse_duration(), pulse_duration,
+            self.assertAlmostEqual(self.bsc.default_pulse_duration, pulse_duration,
                                    self.seconds_almost_equal_n_digits,
                                    'Default pulse duration member not set after init')
-            self.assertAlmostEqual(self.bsc.fetch_default_pulse_duration_mu(), self.s.core.seconds_to_mu(
-                pulse_duration), self.mu_almost_equal_n_digits,
-                'Default pulse duration_mu dataset not set')
-            self.assertAlmostEqual(self.bsc.default_pulse_duration_mu(), self.s.core.seconds_to_mu(
+            self.assertAlmostEqual(self.bsc.default_pulse_duration_mu, self.s.core.seconds_to_mu(
                 pulse_duration), self.mu_almost_equal_n_digits,
                 'Default pulse duration_mu member not set after init')
 
-        # default pulse duration_mu
-        for pulse_duration_mu in [numpy.random.uniform(1, 999999999) for _ in range(self.N_TESTS)]:
-            pulse_duration = int(pulse_duration_mu)
-            prev_default_pulse_duration = self.bsc.default_pulse_duration_mu()
-            self.bsc.store_default_pulse_duration_mu(pulse_duration)
-            self.assertAlmostEqual(self.bsc.fetch_default_pulse_duration(), self.s.core.mu_to_seconds(
-                pulse_duration), self.seconds_almost_equal_n_digits,
-                'Default pulse duration dataset not set')
-            self.assertAlmostEqual(self.bsc.default_pulse_duration(), self.s.core.mu_to_seconds(
-                prev_default_pulse_duration), self.seconds_almost_equal_n_digits,
-                'Default pulse duration member set by dataset store')
-            self.assertAlmostEqual(self.bsc.fetch_default_pulse_duration_mu(), pulse_duration,
-                                   self.mu_almost_equal_n_digits,
-                                   'Default pulse duration_mu dataset not set')
-            self.assertAlmostEqual(self.bsc.default_pulse_duration_mu(), prev_default_pulse_duration,
-                                   self.mu_almost_equal_n_digits,
-                                   'Default pulse duration_mu member set by dataset store')
-            self.s.dax_init()
-            self.assertAlmostEqual(self.bsc.fetch_default_pulse_duration(), self.s.core.mu_to_seconds(
-                pulse_duration), self.seconds_almost_equal_n_digits,
-                'Default pulse duration dataset not set')
-            self.assertAlmostEqual(self.bsc.default_pulse_duration(), self.s.core.mu_to_seconds(
-                pulse_duration), self.seconds_almost_equal_n_digits,
-                'Default pulse duration member not set after init')
-            self.assertAlmostEqual(self.bsc.fetch_default_pulse_duration_mu(), pulse_duration,
-                                   self.mu_almost_equal_n_digits,
-                                   'Default pulse duration_mu dataset not set')
-            self.assertAlmostEqual(self.bsc.default_pulse_duration_mu(), pulse_duration,
-                                   self.mu_almost_equal_n_digits,
-                                   'Default pulse duration_mu member not set after init')
-
         # check assertions
         with self.assertRaises(AssertionError):
-            self.bsc.store_default_pulse_duration(1)
+            self.bsc.update_default_pulse_duration(1)
         with self.assertRaises(AssertionError):
-            self.bsc.store_default_pulse_duration(0)
-        with self.assertRaises(AssertionError):
-            self.bsc.store_default_pulse_duration_mu(1.0)
-        with self.assertRaises(AssertionError):
-            self.bsc.store_default_pulse_duration_mu(0)
+            self.bsc.update_default_pulse_duration(0)
 
     def _test_set_base(self, set_function, state, set_function_kwargs={}) -> None:
         # Call the set_function, check the ttl state and the set counter

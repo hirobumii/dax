@@ -239,6 +239,15 @@ class BinaryStateControllerBase(DaxHasSystem):
         self.core.wait_until_mu(now_mu())
 
     @kernel
+    def safety_reset(self):
+        """Resets the system safely (add delay to avoid RTIO Underflow)
+        calls _set_safety_cb with state=True
+        """
+        self.core.break_realtime()
+        self.safety_set(state=self.default_state())
+        self.core.wait_until_mu(now_mu())
+
+    @kernel
     def pulse_on_mu(self, duration_mu: TInt64 = 0):
         """Pulse on for a given period of time (symmetric operation).
         :param duration_mu: The pulse duration in machine units, use default duration if <= 0

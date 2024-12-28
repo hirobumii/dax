@@ -17,7 +17,7 @@ class TTLSwitchModule(DaxModule):
 
     # Dataset keys
     ACTIVE_LOW_KEY = 'active_low'
-    LATENCY_MU_KEY = 'latency'
+    LATENCY_MU_KEY = 'latency_mu'
 
     # Module variables
     _sw_latency_mu: np.int64 = 0

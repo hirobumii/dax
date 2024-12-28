@@ -364,6 +364,9 @@ class BinaryStateControllerTestCaseModule(dax.sim.test_case.PeekTestCase):
     def test_safety_on(self) -> None:
         self._test_safety_base(self.bsc.safety_on, True)
 
+    def test_safety_reset(self) -> None:
+        self._test_safety_base(self.bsc.safety_reset, self.DEFAULT_STATE)
+
     def _test_pulse_base(self, pulse_function, pulse_on_state, pulse_kwargs={}) -> None:
         # Call the pulse_function, check the ttl state and the set counter
         self.reset_counters()

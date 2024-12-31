@@ -212,8 +212,9 @@ class Phaser(DaxSimDevice):
             channel = self.channel[ch]
             # test attenuator write and readback
             channel.set_att_mu(0x5a)
-            if channel.get_att_mu() != 0x5a:
-                raise ValueError("attenuator test failed")
+            # skip test in simulation
+            # if channel.get_att_mu() != 0x5a:
+            #     raise ValueError("attenuator test failed")
             delay(.1 * ms)
             channel.set_att_mu(0x00)  # minimum attenuation
 

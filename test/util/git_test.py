@@ -48,7 +48,7 @@ class GitTestCase(unittest.TestCase):
         # Check values
         self.assertEqual(path.name, '.git')
         self.assertEqual(repo_info.path, str(path.parent), 'Git path did not match reference')
-        self.assertEqual(repo_info.commit, '' if repo.is_empty else str(pygit2.Repository(path).head.target.hex),
+        self.assertEqual(repo_info.commit, '' if repo.is_empty else str(pygit2.Repository(path).head.target),
                          'Git commit hash did not match reference')
 
     def test_not_in_repo(self):

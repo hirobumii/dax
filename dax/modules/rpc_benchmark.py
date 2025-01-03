@@ -83,18 +83,18 @@ class RpcBenchmarkModule(DaxModule):
             # Accumulate execution time
             t_total += t_end - t_start
 
+        # RTIO sync
+        self.core.wait_until_mu(now_mu())
+
         # Return accumulated total execution time
         return t_total
 
     @kernel
     def _benchmark_core_host_core_async(self, num_samples: TInt32) -> TInt64:
-        # Reset core
-        self.core.reset()
-
         # Accumulated execution time
         t_total = np.int64(0)
 
-        for i in range(num_samples):
+        for _ in range(num_samples):
             # Reset the core (not required, but just to be sure)
             self.core.reset()
             # Call a sync RPC function to clear any RPC buffers
@@ -106,6 +106,9 @@ class RpcBenchmarkModule(DaxModule):
             self._empty_host_function_async()
             # Register end time
             t_stop = self.core.get_rtio_counter_mu()
+
+            # RTIO sync
+            self.core.wait_until_mu(now_mu())
 
             # Accumulate execution time
             t_total += t_stop - t_start
@@ -169,6 +172,9 @@ class RpcBenchmarkModule(DaxModule):
 
             # Add difference to total time
             t_total += t_stop - t_start
+
+            # RTIO sync
+            self.core.wait_until_mu(now_mu())
 
         # Return accumulated total execution time
         return t_total

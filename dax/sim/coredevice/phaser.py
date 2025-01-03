@@ -9,7 +9,7 @@ from numpy import int32, int64
 
 from artiq.language.core import kernel, delay_mu, delay, now_mu, rpc
 from artiq.language.units import ns, us, ms, MHz, dB
-from artiq.language.types import TInt32
+from artiq.language.types import TFloat, TInt32
 from artiq.coredevice.dac34h84 import DAC34H84
 from artiq.coredevice.trf372017 import TRF372017
 
@@ -216,8 +216,9 @@ class Phaser(DaxSimDevice):
             channel = self.channel[ch]
             # test attenuator write and readback
             channel.set_att_mu(0x5a)
-            if channel.get_att_mu() != 0x5a:
-                raise ValueError("attenuator test failed")
+            # skip test in simulation
+            # if channel.get_att_mu() != 0x5a:
+            #     raise ValueError("attenuator test failed")
             delay(.1 * ms)
             channel.set_att_mu(0x00)  # minimum attenuation
 
@@ -480,7 +481,7 @@ class PhaserChannel:
             self._trf_freq = signal_manager.register(phaser, f'{key_base}_trf_freq', float)
 
     @rpc
-    def _get_trf_freq(self):
+    def _get_trf_freq(self) -> TFloat:
         # see https://www.ti.com/lit/gpn/trf372017
         # assumptions:
         #  - VCOSEL_MODE, CAL_BYPASS == 0 (or the correct VCO was chosen if done manually)
@@ -494,12 +495,12 @@ class PhaserChannel:
         f_pfd = f_ref / rdiv
         # table 17
         pll_div = {0b00: 1, 0b01: 2, 0b10: 4}[self._trf.pll_div_sel]
-        nint = self._trf.nint if ARTIQ_MAJOR_VERSION >= 7 else self._trf.ndiv
+        nint: int = self._trf.nint if ARTIQ_MAJOR_VERSION >= 7 else self._trf.ndiv
         # eq. 1
         f_vco = f_pfd * pll_div * (nint + (self._trf.nfrac / 2 ** 25 if self._trf.en_frac else 0))
         # table 25
         tx_div = [1, 2, 4, 8][self._trf.tx_div_sel]
-        return f_vco / tx_div
+        return f_vco / tx_div  # type: ignore[no-any-return]
 
     @kernel
     def get_dac_data(self) -> TInt32:
@@ -598,7 +599,7 @@ class PhaserChannel:
         @kernel
         def en_trf_out(self, rf=1, lo=0):
             assert lo == 0, 'LO output not supported'
-            self._trf_freq.push(self._get_trf_freq() if rf else 'x')
+            self._trf_freq.push(self._get_trf_freq() if rf == 1 else 0.0)
     else:
         # not pretty, but need some way to set the TRF freq in Phaser.init
         @kernel

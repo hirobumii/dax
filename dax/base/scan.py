@@ -5,7 +5,8 @@ import typing
 import itertools
 import collections
 import collections.abc
-import os.path
+import pathlib
+import random
 import h5py
 
 import numpy as np
@@ -17,6 +18,7 @@ from artiq.language.scan import ScanObject, Scannable
 
 import dax.base.control_flow
 import dax.util.artiq
+import dax.util.artiq_version
 
 __all__ = ['DaxScan', 'DaxScanReader', 'DaxScanChain', 'DaxScanZip']
 
@@ -38,6 +40,7 @@ class _ScanProductGenerator:
 
     _keys: typing.Sequence[str]
     _scans: typing.Sequence[_S_T]
+    _enable_point: bool
     _enable_index: bool
 
     class _ScanItem:
@@ -69,35 +72,79 @@ class _ScanProductGenerator:
             # Convert all values and call super
             super(_ScanProductGenerator.ScanIndex, self).__init__(**{k: np.int32(v) for k, v in kwargs.items()})
 
-    def __init__(self, scans: _SD_T, *, enable_index: bool = True):
+    def __init__(
+            self,
+            scans: _SD_T,
+            *,
+            enable_point: bool = True,
+            enable_index: bool = True,
+            randomize_index: bool = False
+    ):
         """Create a new scan product generator.
 
-        The ``enable_index`` parameter can be used to disable index objects,
-        potentially reducing the memory footprint of the scan.
+        The ``enable_point``/``enable_index`` parameters can be used to disable point/index object population,
+        reducing the memory footprint of the scan (i.e. the kernel size).
+
+        When using ``randomize_index``, a seed must be provided to ensure a reproducible randomization.
+        The user needs to explicitly pass this seed to the :class:`ScanObject` class.
+        We recommend using a seed source such as ``time.time()``, ``time.time_ns()``, or ``os.urandom()``.
 
         :param scans: A list of tuples with the key and values of the scan
+        :param enable_point: If :const:`False`, empty point objects are returned
         :param enable_index: If :const:`False`, empty index objects are returned
+        :param randomize_index: If :const:`True`, randomize index if scan is randomized
         """
         assert isinstance(scans, collections.OrderedDict), 'Scans must be of type OrderedDict'
+        assert isinstance(enable_point, bool), 'The enable point flag must be of type bool'
         assert isinstance(enable_index, bool), 'The enable index flag must be of type bool'
+        assert isinstance(randomize_index, bool), 'The randomize index flag must be of type bool'
 
         # Unpack scan tuples
         self._keys = list(scans.keys())
         self._scans = list(scans.values())
-        # Store enable index flag
+        # Store flags
+        self._enable_point = enable_point
         self._enable_index = enable_index
+        self._randomize_index = randomize_index
 
     def _point_generator(self) -> typing.Iterator[ScanPoint]:
         """Returns a generator for scan points."""
-        for values in itertools.product(*self._scans):
-            yield self.ScanPoint(**{k: v for k, v in zip(self._keys, values)})
+        if self._enable_point:
+            for values in itertools.product(*self._scans):
+                yield self.ScanPoint(**{k: v for k, v in zip(self._keys, values)})
+        else:
+            # Create one empty scan point
+            sp = self.ScanPoint()
+            for _ in range(np.prod([len(s) for s in self._scans])):
+                # Yield the empty scan point object for all
+                yield sp
 
     def _index_generator(self) -> typing.Iterator[ScanIndex]:
         """Returns a generator for scan indices."""
         if self._enable_index:
-            for indices in itertools.product(*(range(len(s)) for s in self._scans)):
+            # Create list with indices for each scan
+            indexables = [list(range(len(s))) for s in self._scans]
+
+            if self._randomize_index:
+                # Shuffle randomized indices where needed
+                for s, i in zip(self._scans, indexables):
+                    if getattr(s, 'randomize', None):  # Dynamically get attribute to circumvent typing issues
+                        seed = getattr(s, 'seed', None)  # Dynamically get attribute to circumvent typing issues
+                        if seed is None:
+                            raise ValueError('Cannot randomize indices without explicit seed (e.g. seed=time.time())')
+                        else:
+                            if dax.util.artiq_version.ARTIQ_MAJOR_VERSION >= 7:
+                                random.Random(seed).shuffle(i)
+                            else:  # pragma: no cover
+                                # This used to be the shuffle method used in ARTIQ 6 and earlier
+                                # https://github.com/m-labs/artiq/commit/329c5c1af80757918eddba21be3afafd0cf19281
+                                rng = random.Random(seed)
+                                random.shuffle(i, rng.random)
+
+            for indices in itertools.product(*indexables):
                 # Yield a scan index object for every set of indices
                 yield self.ScanIndex(**{k: v for k, v in zip(self._keys, indices)})
+
         else:
             # Create one empty scan index
             si = self.ScanIndex()
@@ -155,9 +202,13 @@ class DaxScan(dax.base.control_flow.DaxControlFlow, abc.ABC):
     :attr:`INFINITE_SCAN_DEFAULT` class attribute.
 
     The :func:`run_point` function has access to a point and an index argument.
-    Users can disable the index argument to reduce the memory footprint of the experiment.
-    The :attr:`ENABLE_SCAN_INDEX` attribute can be used to configure this behavior (default: :const:`True`).
-    When the index is disabled, the passed index argument will be empty.
+    Users can disable the point or index argument to reduce the memory footprint of the experiment.
+    The :attr:`ENABLE_SCAN_POINT` and :attr:`ENABLE_SCAN_INDEX` attributes can be used to configure this behavior.
+    By default, both are enabled.
+    When the point or index is disabled, the passed point or index argument will be empty.
+    The index argument is normally sequential to indicate how far the scan has progressed for a certain dimension.
+    The index can also be randomized if the scan (i.e. dimension) is randomized using :attr:`RANDOMIZE_SCAN_INDEX`.
+    See its documentation for detailed information on how to use this feature.
 
     In case scanning is performed in a kernel, users are responsible for setting
     up the right devices to actually run a kernel.
@@ -174,8 +225,17 @@ class DaxScan(dax.base.control_flow.DaxControlFlow, abc.ABC):
     INFINITE_SCAN_DEFAULT: typing.ClassVar[bool] = False
     """Default setting of the infinite scan."""
 
+    ENABLE_SCAN_POINT: typing.ClassVar[bool] = True
+    """Flag to enable the point argument in the run_point() function."""
     ENABLE_SCAN_INDEX: typing.ClassVar[bool] = True
     """Flag to enable the index argument in the run_point() function."""
+    RANDOMIZE_SCAN_INDEX: typing.ClassVar[bool] = False
+    """Flag to randomize scan index if scan is randomized.
+
+    When using ``RANDOMIZE_SCAN_INDEX``, a seed must be provided to ensure a reproducible randomization.
+    The user needs to explicitly pass this seed to the :class:`ScanObject` class.
+    We recommend using a seed source such as ``time.time()``, ``time.time_ns()``, or ``os.urandom()``.
+    """
 
     SCAN_GROUP: typing.ClassVar[str] = 'scan'
     """The group name for archiving data."""
@@ -211,7 +271,9 @@ class DaxScan(dax.base.control_flow.DaxControlFlow, abc.ABC):
 
         assert isinstance(self.INFINITE_SCAN_ARGUMENT, bool), 'Infinite scan argument flag must be of type bool'
         assert isinstance(self.INFINITE_SCAN_DEFAULT, bool), 'Infinite scan default flag must be of type bool'
+        assert isinstance(self.ENABLE_SCAN_POINT, bool), 'Enable scan point flag must be of type bool'
         assert isinstance(self.ENABLE_SCAN_INDEX, bool), 'Enable scan index flag must be of type bool'
+        assert isinstance(self.RANDOMIZE_SCAN_INDEX, bool), 'Randomize scan index flag must be of type bool'
         assert isinstance(self.SCAN_GROUP, str), 'Scan group must be of type str'
         assert isinstance(self.SCAN_KEY_FORMAT, str), 'Scan key format must be of type str'
         assert isinstance(self.SCAN_PRODUCT_GROUP, str), 'Scan product group must be of type str'
@@ -482,11 +544,16 @@ class DaxScan(dax.base.control_flow.DaxControlFlow, abc.ABC):
         This function will call :func:`init_scan_elements`. Normally, it means this
         function can be safely called in the prepare phase or later.
 
+        NOTE: If :attr:`ENABLE_SCAN_POINT` is disabled, this function will return empty lists.
+
         :return: An ordered dict (based on the scan order) containing all the scan points on a per-key basis
         """
         self.init_scan_elements()
-        return collections.OrderedDict((key, [getattr(point, key) for point, _ in self._dax_scan_elements])
-                                       for key in self._dax_scan_scannables)
+        if self.ENABLE_SCAN_POINT:
+            return collections.OrderedDict((key, [getattr(point, key) for point, _ in self._dax_scan_elements])
+                                           for key in self._dax_scan_scannables)
+        else:
+            return collections.OrderedDict((key, []) for key in self._dax_scan_scannables)
 
     @host_only
     def get_scannables(self) -> typing.OrderedDict[str, typing.List[typing.Any]]:
@@ -519,8 +586,14 @@ class DaxScan(dax.base.control_flow.DaxControlFlow, abc.ABC):
 
             # Make the scan elements
             if self._dax_scan_scannables:
-                self._dax_scan_elements = list(_ScanProductGenerator(self._dax_scan_scannables,
-                                                                     enable_index=self.ENABLE_SCAN_INDEX))
+                self._dax_scan_elements = list(
+                    _ScanProductGenerator(
+                        self._dax_scan_scannables,
+                        enable_point=self.ENABLE_SCAN_POINT,
+                        enable_index=self.ENABLE_SCAN_INDEX,
+                        randomize_index=self.RANDOMIZE_SCAN_INDEX
+                    )
+                )
             else:
                 self._dax_scan_elements = []
             self.__scan_elements_initialized = True
@@ -572,9 +645,10 @@ class DaxScan(dax.base.control_flow.DaxControlFlow, abc.ABC):
         for key, scannable in self._dax_scan_scannables.items():
             # Archive values of independent scan
             self.set_dataset(self.SCAN_KEY_FORMAT.format(key=key), [e for e in scannable], archive=True)
-            # Archive cartesian product of scan point (separate dataset for every key)
-            self.set_dataset(self.SCAN_PRODUCT_KEY_FORMAT.format(key=key),
-                             [getattr(point, key) for point, _ in self._dax_scan_elements], archive=True)
+            if self.ENABLE_SCAN_POINT:
+                # Archive cartesian product of scan point (separate dataset for every key)
+                self.set_dataset(self.SCAN_PRODUCT_KEY_FORMAT.format(key=key),
+                                 [getattr(point, key) for point, _ in self._dax_scan_elements], archive=True)
 
         # Index of current scan element
         self._dax_scan_index = np.int32(0)
@@ -683,7 +757,7 @@ class DaxScanReader:
     scan_points: typing.Dict[str, typing.List[typing.Any]]
     """A dict which for each key contains the list of scan points."""
 
-    def __init__(self, source: typing.Union[DaxScan, str, h5py.File], *,
+    def __init__(self, source: typing.Union[DaxScan, str, pathlib.Path, h5py.File], *,
                  hdf5_group: typing.Optional[str] = None):
         """Create a new DAX.scan reader object.
 
@@ -694,8 +768,10 @@ class DaxScanReader:
 
         # Input conversion
         if isinstance(source, str):
+            source = pathlib.Path(source)
+        if isinstance(source, pathlib.Path):
             # Open HDF5 file
-            source = h5py.File(os.path.expanduser(source), mode='r')
+            source = h5py.File(source.expanduser().resolve(), mode='r')
 
         if isinstance(source, DaxScan):
             # Get data from scan object

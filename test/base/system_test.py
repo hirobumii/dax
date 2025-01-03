@@ -3,6 +3,7 @@ import numpy as np
 import logging
 import typing
 import itertools
+import collections
 from unittest.mock import Mock, call
 
 from artiq.experiment import HasEnvironment, Experiment
@@ -405,7 +406,8 @@ class DaxDataStoreInfluxDbTestCase(unittest.TestCase):
             # Filter out keys
             keys = (self._get_key(p) for p in points)
             # Add converted points to list of points
-            self.points.extend((k, p['fields'][k], p['tags'].get('index')) for p, k in zip(points, keys))
+            self.points.extend((k, p['fields'][k], p['tags'].get('index'), p['tags'].get('key'))
+                               for p, k in zip(points, keys))
 
             # Do not write points but do a callback instead
             self.callback(points)
@@ -482,7 +484,7 @@ class DaxDataStoreInfluxDbTestCase(unittest.TestCase):
         for k, v, i in test_data:
             with self.subTest(k=k, v=v, i=i):
                 # Test making point
-                d = self.ds._make_point(k, v, i)
+                d = self.ds._make_point(k, v, index=i)
 
                 if i is not None:
                     # Verify point object
@@ -491,6 +493,27 @@ class DaxDataStoreInfluxDbTestCase(unittest.TestCase):
                 else:
                     # Confirm index does not exist
                     self.assertNotIn('index', d['tags'], 'Index found as tag in the point object while None was given')
+
+    def test_make_point_tag_key(self):
+        # Data to test against
+        test_data = [
+            ('k', 4, None),
+            ('k', 0.1, 'foo'),
+            ('k', True, 'bar'),
+        ]
+
+        for k, v, tag_key in test_data:
+            with self.subTest(k=k, v=v, tag_key=tag_key):
+                # Test making point
+                d = self.ds._make_point(k, v, tag_key=tag_key)
+
+                if tag_key is not None:
+                    # Verify point object
+                    self.assertIn('key', d['tags'])
+                    self.assertEqual(str(tag_key), d['tags']['key'])
+                else:
+                    # Confirm index does not exist
+                    self.assertNotIn('key', d['tags'])
 
     def test_set(self):
         # Data to test against
@@ -511,7 +534,8 @@ class DaxDataStoreInfluxDbTestCase(unittest.TestCase):
                 self.assertEqual(count, len(self.ds.points),
                                  'Number of registered points does not match number of written elements')
                 # Verify if the last point matches the data we wrote
-                self.assertTupleEqual((k, v, None), self.ds.points[-1], 'Submitted data does not match written point')
+                self.assertTupleEqual((k, v, None, None), self.ds.points[-1],
+                                      'Submitted data does not match written point')
 
     def test_set_bad(self):
         # Callback function
@@ -529,7 +553,7 @@ class DaxDataStoreInfluxDbTestCase(unittest.TestCase):
             ('k', complex(5)),
             ('k.a', self),
             ('kas', {1, 2, 6, 7}),
-            ('kfd', {'i': 3}),
+            ('kfd', {'i': {'j': 3}}),
         ]
 
         for k, v in test_data:
@@ -558,7 +582,27 @@ class DaxDataStoreInfluxDbTestCase(unittest.TestCase):
                 # Test if the number of points
                 self.assertEqual(len(v), len(self.ds.points), 'Number of written points does not match sequence length')
                 # Verify if the registered points are correct
-                self.assertListEqual([(k, item, str(index)) for index, item in enumerate(v)],
+                self.assertListEqual([(k, item, str(index), None) for index, item in enumerate(v)],
+                                     self.ds.points, 'Submitted data does not match point sequence')
+                # Clear the list for the next sub-test
+                self.ds.points.clear()
+
+    def test_set_mapping(self):
+        # Data to test against
+        test_data = [
+            ('k', {}),
+            ('k', collections.OrderedDict((i, i) for i in range(9))),
+            ('k', collections.OrderedDict((str(-i), i) for i in range(9))),
+        ]
+
+        for k, v in test_data:
+            with self.subTest(k=k, v=v):
+                # Test using the callback function
+                self.ds.set(k, v)
+                # Test if the number of points
+                self.assertEqual(len(v), len(self.ds.points), 'Number of written points does not match Mapping length')
+                # Verify if the registered points are correct
+                self.assertListEqual([(k, item, None, str(key)) for key, item in v.items()],
                                      self.ds.points, 'Submitted data does not match point sequence')
                 # Clear the list for the next sub-test
                 self.ds.points.clear()
@@ -578,7 +622,7 @@ class DaxDataStoreInfluxDbTestCase(unittest.TestCase):
                 # Test if the number of points
                 self.assertEqual(v.size, len(self.ds.points), 'Number of written points does not match sequence length')
                 # Verify if the registered points are correct
-                self.assertListEqual([(k, item, str(index)) for index, item in np.ndenumerate(v)],
+                self.assertListEqual([(k, item, str(index), None) for index, item in np.ndenumerate(v)],
                                      self.ds.points, 'Submitted data does not match point sequence')
                 # Clear the list for the next sub-test
                 self.ds.points.clear()
@@ -595,7 +639,7 @@ class DaxDataStoreInfluxDbTestCase(unittest.TestCase):
         # Data to test against
         test_data = [
             ('k', {bool(i % 2) for i in range(5)}),  # Set should not work
-            ('k', {i: float(i) for i in range(5)}),  # Dict should not work
+            ('k', {i: {1: float(i)} for i in range(5)}),  # Nested dict should not work
         ]
 
         for k, v in test_data:
@@ -620,7 +664,8 @@ class DaxDataStoreInfluxDbTestCase(unittest.TestCase):
                 self.assertEqual(count, len(self.ds.points),
                                  'Number of registered points does not match number of written elements')
                 # Verify the last point matches the data we wrote
-                self.assertTupleEqual((k, v, None), self.ds.points[-1], 'Submitted data does not match written point')
+                self.assertTupleEqual((k, v, None, None), self.ds.points[-1],
+                                      'Submitted data does not match written point')
 
     def test_mutate(self):
         # Data to test against
@@ -643,7 +688,8 @@ class DaxDataStoreInfluxDbTestCase(unittest.TestCase):
                 self.assertEqual(count, len(self.ds.points),
                                  'Number of registered points does not match number of written elements')
                 # Verify the last point matches the data we wrote
-                self.assertTupleEqual((k, v, str(i)), self.ds.points[-1], 'Submitted data does not match written point')
+                self.assertTupleEqual((k, v, str(i), None), self.ds.points[-1],
+                                      'Submitted data does not match written point')
 
     def test_mutate_index_np_type_conversion(self):
         # Data to test against
@@ -660,7 +706,8 @@ class DaxDataStoreInfluxDbTestCase(unittest.TestCase):
                 # Test if the number of registered points matches
                 self.assertEqual(count, len(self.ds.points),
                                  'Number of registered points does not match number of written elements')
-                self.assertTupleEqual((k, v, str(i)), self.ds.points[-1], 'Submitted data does not match written point')
+                self.assertTupleEqual((k, v, str(i), None), self.ds.points[-1],
+                                      'Submitted data does not match written point')
 
     def test_mutate_bad(self):
         # Data to test against
@@ -711,7 +758,7 @@ class DaxDataStoreInfluxDbTestCase(unittest.TestCase):
                 self.assertEqual(count, len(self.ds.points),
                                  'Number of registered points does not match number of written elements')
                 # Check written data
-                self.assertTupleEqual((k, v, str(length)), self.ds.points[-1],
+                self.assertTupleEqual((k, v, str(length), None), self.ds.points[-1],
                                       'Submitted data does not match written point')
                 # Test increment
                 length += 1
@@ -997,6 +1044,76 @@ class DaxHasSystemTestCase(unittest.TestCase):
                 for key in ['data_store', 'core', 'core_cache', 'core_dma']:
                     self.assertIn(key, hk.kernel_invariants)
                 self.assertNotIn('registry', hk.kernel_invariants)
+
+    def test_dax_init(self):
+        class InitTestComponent(dax.base.system.DaxHasSystem):
+
+            def __init__(self, managers_or_parent, *args, **kwargs):
+                # Take key and core attributes from parent
+                self._take_parent_key_attributes(managers_or_parent)
+                self._take_parent_core_attributes(managers_or_parent)
+                # Call super
+                super().__init__(managers_or_parent, *args, **kwargs)
+
+            def build(self, *args, **kwargs) -> None:
+                # Call super
+                super().build(*args, **kwargs)
+                # Initialize flags
+                self.init_count = self.post_init_count = 0
+
+            def init(self) -> None:
+                self.init_count += 1
+
+            def post_init(self) -> None:
+                self.post_init_count += 1
+
+        class InitTestRoot(dax.base.system.DaxSystem):  # Use a DaxSystem for simplicity as this is a valid root node
+            SYS_ID = "init_test_root"
+            SYS_VER = 0
+
+            def build(self, *args, **kwargs) -> None:
+                # Call super
+                super().build(*args, **kwargs)
+                # Initialize flags
+                self.init_count = self.post_init_count = 0
+
+            def init(self) -> None:
+                self.init_count += 1
+
+            def post_init(self) -> None:
+                self.post_init_count += 1
+
+        # Set up tree
+        root = InitTestRoot(self.managers)
+        l1 = InitTestComponent(root, name="l1", system_key="l1")
+        l2 = InitTestComponent(l1, name="l2", system_key="l2")
+
+        # Call DAX init on l2
+        l2.dax_init()
+        self.assertEqual(root.init_count, 0)
+        self.assertEqual(root.post_init_count, 0)
+        self.assertEqual(l1.init_count, 0)
+        self.assertEqual(l1.post_init_count, 0)
+        self.assertEqual(l2.init_count, 1)
+        self.assertEqual(l2.post_init_count, 1)
+
+        # Call DAX init on l1
+        l1.dax_init()
+        self.assertEqual(root.init_count, 0)
+        self.assertEqual(root.post_init_count, 0)
+        self.assertEqual(l1.init_count, 1)
+        self.assertEqual(l1.post_init_count, 1)
+        self.assertEqual(l2.init_count, 2)
+        self.assertEqual(l2.post_init_count, 2)
+
+        # Call DAX init on root
+        root.dax_init()
+        self.assertEqual(root.init_count, 1)
+        self.assertEqual(root.post_init_count, 1)
+        self.assertEqual(l1.init_count, 2)
+        self.assertEqual(l1.post_init_count, 2)
+        self.assertEqual(l2.init_count, 3)
+        self.assertEqual(l2.post_init_count, 3)
 
 
 class DaxModuleBaseTestCase(unittest.TestCase):

@@ -5,12 +5,12 @@ import functools
 import numpy as np
 import h5py
 import natsort
-import os.path
+import pathlib
 import math
 
 from dax.experiment import *
 from dax.interfaces.data_context import DataContextInterface, DataContextError, RAW_T
-from dax.interfaces.detection import DetectionInterface
+from dax.interfaces.detection import StateDetectionThresholdInterface
 from dax.util.ccb import get_ccb_tool
 from dax.util.output import FileNameGenerator, BaseFileNameGenerator
 from dax.util.units import UnitsFormatter
@@ -30,7 +30,7 @@ class HistogramContext(DaxModule, DataContextInterface):
     The HistogramContext object can directly be passed to the user which can use it as a context
     or call its additional functions.
 
-    Note that the histogram context requires a :class:`DetectionInterface` in your system.
+    Note that the histogram context requires a :class:`StateDetectionThresholdInterface` in your system.
     This class implements the :class:`DataContextInterface`.
 
     The histogram context objects manages all result values, but the user is responsible for tracking
@@ -179,7 +179,7 @@ class HistogramContext(DaxModule, DataContextInterface):
 
     def post_init(self) -> None:
         # Obtain the state detection threshold
-        detection = self.registry.find_interface(DetectionInterface)  # type: ignore[type-abstract]
+        detection = self.registry.find_interface(StateDetectionThresholdInterface)  # type: ignore[type-abstract]
         self._default_state_detection_threshold = detection.get_state_detection_threshold()
         self._state_detection_threshold = self._default_state_detection_threshold
         self.update_kernel_invariants('_default_state_detection_threshold', '_state_detection_threshold')
@@ -195,7 +195,7 @@ class HistogramContext(DaxModule, DataContextInterface):
         functions. Hence, the threshold can still be changed on the host while the kernel is running.
 
         Note that this configuration is not persistent. Persistent changes to this setting should be handled in the
-        implementation of the :class:`DetectionInterface`.
+        implementation of the :class:`StateDetectionThresholdInterface`.
         """
         assert isinstance(threshold, (int, np.int32)), 'Threshold must be of type int/np.int32'
         self._state_detection_threshold = threshold
@@ -205,7 +205,7 @@ class HistogramContext(DaxModule, DataContextInterface):
         """Reset the state detection threshold to its default.
 
         This function resets the state detection threshold to its default value, which is the value obtained from the
-        :class:`DetectionInterface`.
+        :class:`StateDetectionThresholdInterface`.
         """
         self._state_detection_threshold = self._default_state_detection_threshold
 
@@ -881,6 +881,8 @@ class HistogramAnalyzer:
     """File name format for mean count plot files."""
     STATE_PROBABILITY_PLOT_FILE_FORMAT: typing.ClassVar[str] = '{key}_state_probability'
     """File name format for full state probability plot files."""
+    STATE_PARITY_PLOT_FILE_FORMAT: typing.ClassVar[str] = '{key}_state_parity'
+    """File name format for state parity plot files."""
 
     state_detection_threshold: int
     keys: typing.Sequence[str]
@@ -890,7 +892,7 @@ class HistogramAnalyzer:
     stdev_counts: typing.Dict[str, np.ndarray]
     raw: typing.Dict[str, typing.Sequence[np.ndarray]]
 
-    def __init__(self, source: typing.Union[DaxSystem, HistogramContext, str, h5py.File],
+    def __init__(self, source: typing.Union[DaxSystem, HistogramContext, str, pathlib.Path, h5py.File],
                  state_detection_threshold: typing.Optional[int] = None, *,
                  hdf5_group: typing.Optional[str] = None):
         """Create a new histogram analyzer object.
@@ -906,15 +908,18 @@ class HistogramAnalyzer:
         if isinstance(source, DaxSystem):
             # Obtain histogram context module
             source = source.registry.find_module(HistogramContext)
-        elif isinstance(source, str):
+        if isinstance(source, str):
+            source = pathlib.Path(source)
+        if isinstance(source, pathlib.Path):
             # Open HDF5 file
-            source = h5py.File(os.path.expanduser(source), mode='r')
+            source = h5py.File(source.expanduser().resolve(), mode='r')
 
         if isinstance(source, HistogramContext):
             if state_detection_threshold is None:
                 try:
                     # Obtain the state detection threshold
-                    detection = source.registry.find_interface(DetectionInterface)  # type: ignore[type-abstract]
+                    detection = source.registry.find_interface(
+                        StateDetectionThresholdInterface)  # type: ignore[type-abstract]
                     self.state_detection_threshold = detection.get_state_detection_threshold()
                 except LookupError:
                     # Fallback on no state detection threshold
@@ -1277,13 +1282,14 @@ class HistogramAnalyzer:
 
     @classmethod
     @functools.lru_cache(None)
-    def _state_to_parity_sign(cls, num_bits: int, state: int) -> int:
-        # Get the number of ones from the minimal length bitstring
-        ones = bin(state).count('1', 2)
-        # Derive the number of zeroes
-        zeroes = num_bits - ones
-        # Return parity sign based on number of zeroes
-        return -1 if zeroes & 1 else 1
+    def _state_to_parity_sign(cls, state: int) -> int:
+        # Calculate binary parity (i.e. number of ones in the binary state)
+        parity = 0
+        while state != 0:
+            parity ^= state & 0x1
+            state >>= 1
+        # Convert binary parity to parity sign
+        return -1 if parity else 1
 
     @classmethod
     def raw_to_state_parity(cls, raw: typing.Sequence[typing.Sequence[RAW_T]],
@@ -1301,10 +1307,8 @@ class HistogramAnalyzer:
             for point in raw if len(point)  # Use len() to also work on np.ndarray
         ])
 
-        # Obtain the number of bits and states
-        num_bits = max((len(r) for r in raw), default=0)
         # Return parity
-        return sum(cls._state_to_parity_sign(num_bits, k) * v for k, v in state_probability.items())
+        return sum(cls._state_to_parity_sign(k) * v for k, v in state_probability.items())
 
     @classmethod
     def raw_to_state_parities(cls, raw: typing.Sequence[typing.Sequence[typing.Sequence[RAW_T]]],
@@ -1319,10 +1323,8 @@ class HistogramAnalyzer:
         # Get the state probabilities as dicts
         state_probabilities = cls.raw_to_state_probabilities(raw, state_detection_threshold=state_detection_threshold)
 
-        # Obtain the number of bits and states
-        num_bits = max((len(h) for r in raw for h in r), default=0)
         # Return parities
-        return [sum(cls._state_to_parity_sign(num_bits, k) * v for k, v in p.items()) for p in state_probabilities]
+        return [sum(cls._state_to_parity_sign(k) * v for k, v in p.items()) for p in state_probabilities]
 
     """Plotting functions"""
 
@@ -1716,7 +1718,7 @@ class HistogramAnalyzer:
         y_data = state_probabilities.transpose()
 
         # Current labels
-        current_labels = [f'|{i:0{num_bits}b}>' for i in range(num_states)] if labels is None else labels
+        current_labels = [f'|{i}>' for i in range(num_states)] if labels is None else labels
         if len(current_labels) < num_states:
             # Not enough labels
             raise IndexError('Number of labels is less than the number of plots')
@@ -1759,3 +1761,97 @@ class HistogramAnalyzer:
         """
         for key in self.keys:
             self.plot_state_probability(key, **kwargs)
+
+    def plot_state_parity(self, key: str, *,
+                          x_values: typing.Union[None, typing.Sequence[typing.Union[float, int]], np.ndarray] = None,
+                          x_label: typing.Optional[str] = None,
+                          y_label: typing.Optional[str] = '|State> parity',
+                          fig_size: typing.Optional[typing.Tuple[float, float]] = None,
+                          ext: str = 'pdf',
+                          show: bool = False,
+                          use_offset: typing.Optional[bool] = None,
+                          x_label_rotation: typing.Union[float, int] = 0.0,
+                          title: typing.Optional[str] = None,
+                          **kwargs: typing.Any) -> None:
+        """Plot the state parity graph for a given key.
+
+        Note that if the data points are randomized the user should provide X values
+        to sort the points and plot the graph correctly.
+
+        :param key: The key of the data to plot
+        :param x_values: The sequence with X values for the graph
+        :param x_label: X-axis label
+        :param y_label: Y-axis label
+        :param fig_size: The figure size
+        :param ext: Output file extension
+        :param show: Show the figure in a popup window (execution blocks until the window is closed)
+        :param use_offset: Use offset for the X-axis
+        :param x_label_rotation: Rotation of the X-axis labels in degrees
+        :param title: Title of the plot
+        :param kwargs: Keyword arguments for the plot function
+        """
+        assert isinstance(key, str)
+        assert isinstance(x_values, (collections.abc.Sequence, np.ndarray)) or x_values is None
+        assert isinstance(x_label, str) or x_label is None
+        assert isinstance(y_label, str) or y_label is None
+        assert isinstance(ext, str)
+        assert isinstance(show, bool)
+        assert isinstance(use_offset, bool) or use_offset is None
+        assert isinstance(x_label_rotation, (float, int))
+        assert isinstance(title, str) or title is None
+        assert hasattr(self, 'raw'), 'Provided data source does not contain required raw data (DAX<0.4)'
+
+        # Get the state probabilities associated with the provided key
+        state_probabilities = np.asarray(self.raw_to_state_parities(
+            self.raw[key], state_detection_threshold=self.state_detection_threshold))
+
+        if not state_probabilities.size:
+            # No data to plot
+            return
+
+        if x_values is None:
+            # Generate generic X values
+            x_values = np.arange(state_probabilities.size)
+        else:
+            # Sort data based on the given x values
+            x_values = np.asarray(x_values)
+            ind = x_values.argsort()
+            x_values = x_values[ind]
+            state_probabilities = state_probabilities[ind]
+
+        # Plotting defaults
+        kwargs.setdefault('marker', 'o')
+        kwargs.setdefault('linestyle', '')
+
+        # Lazy import
+        import matplotlib.pyplot as plt
+
+        # Plot
+        fig, ax = plt.subplots(figsize=fig_size)
+        ax.plot(x_values, state_probabilities, **kwargs)
+
+        # Plot formatting
+        ax.set_xlabel(x_label)
+        ax.set_ylabel(y_label)
+        ax.ticklabel_format(axis='x', scilimits=(0, 1), useOffset=use_offset)
+        ax.tick_params(axis='x', labelrotation=x_label_rotation)
+        if title is not None:
+            ax.set_title(title)
+
+        # Save, show, and close figure
+        file_name = self._file_name_generator(self.STATE_PARITY_PLOT_FILE_FORMAT.format(key=key), ext)
+        fig.savefig(file_name, bbox_inches='tight')
+        if show:
+            plt.show()
+        plt.close(fig)
+
+    def plot_all_state_parities(self, **kwargs: typing.Any) -> None:
+        """Plot state parity graphs for all keys available in the data.
+
+        Note that if the data points are randomized the user should provide X values
+        to sort the points and plot the graph correctly (``x_values`` kwarg).
+
+        :param kwargs: Keyword arguments passed to :func:`plot_state_parity`
+        """
+        for key in self.keys:
+            self.plot_state_parity(key, **kwargs)

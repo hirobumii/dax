@@ -1,6 +1,7 @@
 import unittest
 import numpy as np
 import h5py
+import pathlib
 
 from dax.experiment import *
 import dax.util.matplotlib_backend  # noqa: F401
@@ -574,27 +575,28 @@ class TimeResolvedAnalyzerTestCase(unittest.TestCase):
             with h5py.File(file_name, 'w') as f:
                 self.managers.dataset_mgr.write_hdf5(f)
 
-            # Read file with TimeResolvedAnalyzer
-            a = TimeResolvedAnalyzer(file_name)
+            for source in [file_name, pathlib.Path(file_name), h5py.File(file_name)]:
+                # Read file with TimeResolvedAnalyzer
+                a = TimeResolvedAnalyzer(source)
 
-            # Compare results
-            self.assertListEqual(a.keys, self.t.get_keys(), 'Keys did not match')
-            for k in a.keys:
-                for v, w in zip(a.traces[k], self.t.get_traces(k)):
-                    for c in TimeResolvedContext.DATASET_COLUMNS:
-                        self.assertIn(c, v, 'Did not found expected dataset columns')
-                        self.assertIn(c, w, 'Did not found expected dataset columns')
-                        self.assertTrue(np.array_equal(v[c], w[c]), f'Column/data "{c}" of trace did not match')
+                # Compare results
+                self.assertListEqual(a.keys, self.t.get_keys(), 'Keys did not match')
+                for k in a.keys:
+                    for v, w in zip(a.traces[k], self.t.get_traces(k)):
+                        for c in TimeResolvedContext.DATASET_COLUMNS:
+                            self.assertIn(c, v, 'Did not found expected dataset columns')
+                            self.assertIn(c, w, 'Did not found expected dataset columns')
+                            self.assertTrue(np.array_equal(v[c], w[c]), f'Column/data "{c}" of trace did not match')
 
-            # Compare to analyzer from object source
-            b = TimeResolvedAnalyzer(self.s)
-            self.assertListEqual(a.keys, b.keys, 'Keys did not match')
-            for k in a.keys:
-                for v, w in zip(a.traces[k], b.traces[k]):
-                    for c in TimeResolvedContext.DATASET_COLUMNS:
-                        self.assertIn(c, v, 'Did not found expected dataset columns')
-                        self.assertIn(c, w, 'Did not found expected dataset columns')
-                        self.assertTrue(np.array_equal(v[c], w[c]), f'Column/data "{c}" of trace did not match')
+                # Compare to analyzer from object source
+                b = TimeResolvedAnalyzer(self.s)
+                self.assertListEqual(a.keys, b.keys, 'Keys did not match')
+                for k in a.keys:
+                    for v, w in zip(a.traces[k], b.traces[k]):
+                        for c in TimeResolvedContext.DATASET_COLUMNS:
+                            self.assertIn(c, v, 'Did not found expected dataset columns')
+                            self.assertIn(c, w, 'Did not found expected dataset columns')
+                            self.assertTrue(np.array_equal(v[c], w[c]), f'Column/data "{c}" of trace did not match')
 
     def test_plot(self):
         # Add data to the archive

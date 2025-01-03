@@ -4,6 +4,7 @@ import typing
 import itertools
 import numpy as np
 import h5py
+import pathlib
 
 from artiq.experiment import *
 
@@ -23,16 +24,22 @@ class _MockSystem(DaxSystem):
 
 
 class _MockScan1(DaxScan, _MockSystem):
-    FOO = 20
+    FOO: typing.ClassVar[int] = 20
     assert FOO // 2 == FOO / 2
-    SCAN_KEY = 'foo'
+    SCAN_KEY: typing.ClassVar[str] = 'foo'
+    RANDOMIZE_FOO: typing.ClassVar[bool] = False
+    SEED_FOO: typing.ClassVar[typing.Any] = None
 
     def build_scan(self) -> None:
         # Counter
         self.counter: typing.Counter[str] = collections.Counter()
 
         # Scan
-        self.add_scan(self.SCAN_KEY, self.SCAN_KEY, Scannable(RangeScan(1, self.FOO, self.FOO, randomize=False)))
+        self.add_scan(
+            self.SCAN_KEY,
+            self.SCAN_KEY,
+            Scannable(RangeScan(1, self.FOO, self.FOO, randomize=self.RANDOMIZE_FOO, seed=self.SEED_FOO))
+        )
 
     def init_scan_elements(self) -> None:
         super(_MockScan1, self).init_scan_elements()
@@ -64,6 +71,15 @@ class _MockScan1(DaxScan, _MockSystem):
 
     def host_exit(self) -> None:
         self.counter['host_exit'] += 1
+
+
+class _MockScan1Randomized(_MockScan1):
+    RANDOMIZE_FOO = RANDOMIZE_SCAN_INDEX = True
+    SEED_FOO = 1
+
+
+class _MockScan1RandomizedNoSeed(_MockScan1):
+    RANDOMIZE_FOO = RANDOMIZE_SCAN_INDEX = True
 
 
 class _MockScanCallback(_MockScan1):
@@ -214,6 +230,22 @@ class _MockScanInfiniteNoArgument(_MockScanInfinite):
         self.counter['run_point'] += 1
 
 
+class _MockScanDisablePoint(_MockScan1):
+    ENABLE_SCAN_POINT = False
+
+    def run_point(self, point, index):
+        assert index.foo is not None
+        try:
+            assert point.foo is not None  # Should raise AttributeError
+        except AttributeError:
+            pass
+        else:
+            assert False, 'Accessing point did not raise'
+
+        # Call super
+        super().run_point(point, index)
+
+
 class _MockScanDisableIndex(_MockScan1):
     ENABLE_SCAN_INDEX = False
 
@@ -228,11 +260,36 @@ class _MockScanDisableIndexBad(_MockScan1):
     def run_point(self, point, index):
         assert point.foo is not None
         try:
-            assert index.foo is not None  # Will raise AttributeError
+            assert index.foo is not None  # Should raise AttributeError
         except AttributeError:
-            # Change the exception type to specifically recognize this case
-            raise _IndexAttributeError from AttributeError
-        self.counter['run_point'] += 1
+            pass
+        else:
+            assert False, 'Accessing index did not raise'
+
+        # Call super
+        super().run_point(point, index)
+
+
+class _MockScanDisablePointIndex(_MockScan1):
+    ENABLE_SCAN_POINT = False
+    ENABLE_SCAN_INDEX = False
+
+    def run_point(self, point, index):
+        try:
+            assert point.foo is not None  # Should raise AttributeError
+        except AttributeError:
+            pass
+        else:
+            assert False, 'Accessing point did not raise'
+        try:
+            assert index.foo is not None  # Should raise AttributeError
+        except AttributeError:
+            pass
+        else:
+            assert False, 'Accessing index did not raise'
+
+        # Call super
+        super().run_point(point, index)
 
 
 class _MockScan2ValueCheck(_MockScan2):
@@ -407,28 +464,57 @@ class Scan1TestCase(unittest.TestCase):
             with h5py.File(file_name, 'w') as f:
                 self.managers.dataset_mgr.write_hdf5(f)
 
-            # Read HDF5 file with scan reader
-            r = DaxScanReader(file_name)
+            for source in [file_name, pathlib.Path(file_name), h5py.File(file_name)]:
+                # Read HDF5 file with scan reader
+                r = DaxScanReader(source)
 
-            # Verify if the data matches with the scan object
-            scannables = self.scan.get_scannables()
-            scan_points = self.scan.get_scan_points()
-            keys = list(scannables.keys())
-            self.assertSetEqual(set(r.keys), set(keys), 'Keys in reader did not match object keys')
-            for k in keys:
-                self.assertListEqual(scannables[k], list(r.scannables[k]),
-                                     'Scannable in reader did not match object scannable')
-                self.assertListEqual(scan_points[k], list(r.scan_points[k]),
-                                     'Scan points in reader did not match object scan points')
+                # Verify if the data matches with the scan object
+                scannables = self.scan.get_scannables()
+                scan_points = self.scan.get_scan_points()
+                keys = list(scannables.keys())
+                self.assertSetEqual(set(r.keys), set(keys), 'Keys in reader did not match object keys')
+                for k in keys:
+                    self.assertListEqual(scannables[k], list(r.scannables[k]),
+                                         'Scannable in reader did not match object scannable')
+                    self.assertListEqual(scan_points[k], list(r.scan_points[k]),
+                                         'Scan points in reader did not match object scan points')
 
-            # Verify if the data matches with a scan reader using a different source
-            r_ = DaxScanReader(self.scan)
-            self.assertSetEqual(set(r.keys), set(r_.keys), 'Keys in readers did not match')
-            for k in r.keys:
-                self.assertListEqual(list(r_.scannables[k]), list(r.scannables[k]),
-                                     'Scannable in readers did not match')
-                self.assertListEqual(list(r_.scan_points[k]), list(r.scan_points[k]),
-                                     'Scan points in readers did not match')
+                # Verify if the data matches with a scan reader using a different source
+                r_ = DaxScanReader(self.scan)
+                self.assertSetEqual(set(r.keys), set(r_.keys), 'Keys in readers did not match')
+                for k in r.keys:
+                    self.assertListEqual(list(r_.scannables[k]), list(r.scannables[k]),
+                                         'Scannable in readers did not match')
+                    self.assertListEqual(list(r_.scan_points[k]), list(r.scan_points[k]),
+                                         'Scan points in readers did not match')
+
+
+class Scan1RandomizedTestCase(Scan1TestCase):
+    SCAN_CLASS = _MockScan1Randomized
+
+    def test_scan_randomize(self):
+        self.scan.init_scan_elements()
+        scannable = self.scan.get_scannables()[self.scan.SCAN_KEY]
+        indexable = [getattr(index, self.scan.SCAN_KEY) for _, index in self.scan._dax_scan_elements]
+        self.assertFalse(np.array_equal(indexable, sorted(indexable)))  # Test if the indexes are shuffled
+        self.assertListEqual(np.argsort(scannable).tolist(), np.argsort(indexable).tolist())
+
+
+class Scan1RandomizedIndexNoSeedTestCase(unittest.TestCase):
+    SCAN_CLASS = _MockScan1RandomizedNoSeed
+
+    def setUp(self) -> None:
+        self.managers = get_managers()
+        self.scan = self.SCAN_CLASS(self.managers)
+
+    def tearDown(self) -> None:
+        # Close managers
+        self.managers.close()
+
+    def test_no_seed_error(self):
+        with self.assertRaises(ValueError):
+            # Without a seed, scan elements cannot be initialized
+            self.scan.init_scan_elements()
 
 
 class ChainScanTestCase(Scan1TestCase):
@@ -960,7 +1046,7 @@ class InfiniteScanNoArgumentTestCase(InfiniteScanTestCase):
     SCAN_CLASS = _MockScanInfiniteNoArgument
 
 
-class DisableIndexScanTestCase(unittest.TestCase):
+class DisablePointIndexScanTestCase(unittest.TestCase):
 
     def setUp(self) -> None:
         self.managers = get_managers()
@@ -971,40 +1057,50 @@ class DisableIndexScanTestCase(unittest.TestCase):
 
     def test_scan_length(self):
         # Create scan objects
-        scan_w_index = _MockScan1(self.managers)
-        scan_wo_index = _MockScanDisableIndex(self.managers)
+        scan_ref = _MockScan1(self.managers)
+        scan_test: typing.List[_MockScan1] = [
+            cls(self.managers)
+            for cls in [_MockScanDisablePoint, _MockScanDisableIndex, _MockScanDisablePointIndex]
+        ]
 
-        # Run both scans
-        scan_w_index.run()
-        scan_wo_index.run()
+        # Verify if scans had the same length and point values
+        for scan in scan_test:
+            self.assertDictEqual(
+                scan_ref.get_scan_points() if scan.ENABLE_SCAN_POINT else {k: [] for k in scan_ref.get_scannables()},
+                scan.get_scan_points()
+            )
 
-        # Verify if both scans had the same length and point values
-        self.assertDictEqual(scan_w_index.get_scan_points(), scan_wo_index.get_scan_points(),
-                             'Scan with index was not identical to scan without index')
+    def test_scan_run(self):
+        # Create scan objects
+        scan_ref = _MockScan1(self.managers)
+        scan_test: typing.List[_MockScan1] = [
+            cls(self.managers)
+            for cls in [_MockScanDisablePoint, _MockScanDisableIndex, _MockScanDisablePointIndex]
+        ]
 
-        # Verify counters
+        # Create counter reference
         counter_ref = {
-            'init_scan_elements': 2,
+            'init_scan_elements': 1,
             'host_enter': 1,
             'host_setup': 1,
             '_dax_control_flow_setup': 1,
             'device_setup': 1,
-            'run_point': scan_w_index.FOO,
+            'run_point': scan_ref.FOO,
             'device_cleanup': 1,
             '_dax_control_flow_cleanup': 1,
             'host_cleanup': 1,
             'host_exit': 1,
         }
-        self.assertDictEqual(scan_w_index.counter, counter_ref, 'Function counters did not match expected values')
-        self.assertDictEqual(scan_wo_index.counter, counter_ref, 'Function counters did not match expected values')
 
-    def test_index_disabled(self):
-        # Create scan object
-        bad_scan = _MockScanDisableIndexBad(self.managers)
+        # Run reference scan
+        scan_ref.run()
+        self.assertDictEqual(scan_ref.counter, counter_ref)
 
-        # Run the scan, expecting a specific exception
-        with self.assertRaises(_IndexAttributeError, msg='Accessing an index attribute did not raise'):
-            bad_scan.run()
+        for scan in scan_test:
+            # Run test scan
+            scan.run()
+            # Assert
+            self.assertDictEqual(scan.counter, counter_ref, 'Function counters did not match expected values')
 
 
 class ScanValueTestCase(Scan2TestCase):

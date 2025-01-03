@@ -51,8 +51,11 @@ class _CompilerSupportExperiment(HasEnvironment):
     RPC_LIST_VALUE = [1, 4, 7, 9]
     RPC_TUPLE_LIST_VALUE = (*RPC_TUPLE_VALUE, RPC_LIST_VALUE)
 
+    attr_sync_var: int
+
     def build(self):
         self.setattr_device('core')
+        self.attr_sync_var = 0
 
     @kernel
     def range_test(self, n):
@@ -144,6 +147,15 @@ class _CompilerSupportExperiment(HasEnvironment):
     @rpc
     def _rpc_get_tuple_list(self) -> TTuple([TInt32, TInt64, TFloat, TStr, TList(TInt32)]):
         return self.RPC_TUPLE_LIST_VALUE
+
+    @kernel
+    def attr_sync(self):
+        self.attr_sync_var += 1
+
+    @kernel
+    def attr_sync_exception(self):
+        self.attr_sync_var += 1
+        raise RuntimeError
 
     @kernel
     def not_implemented_error_test(self):
@@ -281,6 +293,20 @@ class ArtiqKernelTestCase(test.hw_test.HardwareTestCase):
     def test_rpc_tuple_list(self):
         env = self.construct_env(_CompilerSupportExperiment)
         env.rpc_tuple_list_test()
+
+    def test_attr_sync(self):
+        env = self.construct_env(_CompilerSupportExperiment)
+        self.assertEqual(env.attr_sync_var, 0)
+        env.attr_sync()
+        self.assertEqual(env.attr_sync_var, 1)
+
+    @unittest.expectedFailure  # https://github.com/m-labs/artiq/issues/2604
+    def test_attr_sync_exception(self):
+        env = self.construct_env(_CompilerSupportExperiment)
+        self.assertEqual(env.attr_sync_var, 0)
+        with self.assertRaises(RuntimeError):
+            env.attr_sync_exception()
+        self.assertEqual(env.attr_sync_var, 1)
 
     def test_not_implemented_error(self):
         env = self.construct_env(_CompilerSupportExperiment)

@@ -7,7 +7,7 @@ import numpy as np
 import artiq.coredevice.edge_counter
 
 from dax.experiment import *
-from dax.interfaces.detection import DetectionInterface
+from dax.interfaces.detection import PmtArrayInterface
 from dax.util.ccb import get_ccb_tool, CcbTool, CcbToolBase
 from dax.util.artiq import is_kernel
 from dax.util.units import time_to_str
@@ -32,6 +32,10 @@ class _PmtMonitorBase(DaxClient, Experiment, abc.ABC):
     """Default buffer size in samples."""
     MAX_BUFFER_SIZE: typing.ClassVar[int] = 32
     """Maximum buffer size in samples."""
+    DEFAULT_PRIORITY: typing.ClassVar[typing.Union[int, None]] = None
+    """The default scheduling priority."""
+    DEFAULT_RESET_AT_EXIT: typing.ClassVar[bool] = False
+    """The default reset at exit argument value."""
     DEFAULT_APPLET_UPDATE_DELAY: typing.ClassVar[float] = 0.1
     """Default applet update delay in seconds."""
 
@@ -55,6 +59,9 @@ class _PmtMonitorBase(DaxClient, Experiment, abc.ABC):
         assert isinstance(self.MAX_BUFFER_SIZE, int), 'Maximum buffer size must be of type int'
         assert self.MAX_BUFFER_SIZE > 0, 'Maximum buffer size must be greater than zero'
         assert self.DEFAULT_BUFFER_SIZE <= self.MAX_BUFFER_SIZE, 'Default buffer size greater than the max buffer size'
+        assert isinstance(self.DEFAULT_PRIORITY, int) or self.DEFAULT_PRIORITY is None, \
+            'Default priority must be of type int or None'
+        assert isinstance(self.DEFAULT_RESET_AT_EXIT, bool), 'Default reset at exit must be of type bool'
         assert isinstance(self.DEFAULT_APPLET_UPDATE_DELAY, float), 'Default applet update delay must be of type float'
         assert self.DEFAULT_APPLET_UPDATE_DELAY > 0.0, 'Default applet update delay must be greater than zero'
         assert self.CCB_TOOL_CLASS is None or issubclass(self.CCB_TOOL_CLASS, CcbToolBase), \
@@ -65,6 +72,9 @@ class _PmtMonitorBase(DaxClient, Experiment, abc.ABC):
         assert not is_kernel(self.host_cleanup), 'host_cleanup() can not be a kernel function'
         assert is_kernel(self._detect)
         assert is_kernel(self._count)
+
+        # Set default priority
+        self.set_default_scheduling(priority=self.DEFAULT_PRIORITY)
 
         # Obtain the PMT array
         self.pmt_array: typing.List[artiq.coredevice.edge_counter.EdgeCounter] = self.get_pmt_array()
@@ -94,12 +104,19 @@ class _PmtMonitorBase(DaxClient, Experiment, abc.ABC):
             NumberValue(self.DEFAULT_BUFFER_SIZE, min=1, max=self.MAX_BUFFER_SIZE, ndecimals=0, step=1),
             tooltip='Buffer size in number of samples'
         )
+        self.reset_at_exit: bool = self.get_argument(
+            'Reset at exit',
+            BooleanValue(self.DEFAULT_RESET_AT_EXIT),
+            tooltip='Call core.reset() at exit to drop data in buffers\n'
+                    'If disabled, the next experiment **must** call core.reset() to ensure buffers are cleared\n'
+                    'Disabled by default as it can cause double-reset issues in some specific cases'
+        )
         self.count_scale_label: str = self.get_argument(
             'PMT count scale',
             EnumerationValue(list(self._COUNT_SCALES), default='kHz'),
             tooltip='Scaling factor for the PMT counts graph'
         )
-        self.update_kernel_invariants('detection_window', 'buffer_size')
+        self.update_kernel_invariants('detection_window', 'buffer_size', 'reset_at_exit')
 
         # Add extra arguments
         self._add_arguments_internal()
@@ -224,12 +241,17 @@ class _PmtMonitorBase(DaxClient, Experiment, abc.ABC):
                 self._detect()
                 # Count
                 self._count()
+
         finally:
-            # Drop buffered data by resetting core
-            self.core.reset()
-            # Break and wait to prevent rapid reset() calls which can cause runtime panics
-            self.core.break_realtime()
-            self.core.wait_until_mu(now_mu())
+            if self.reset_at_exit:
+                # Drop buffered data by resetting core
+                self.core.reset()
+                # Wait and break realtime to try and prevent rapid reset() calls which can cause runtime panics
+                # See https://github.com/m-labs/artiq/issues/2123
+                delay(1 * ms)
+                self.core.wait_until_mu(now_mu())
+                self.core.break_realtime()
+
             # Device cleanup
             self.device_cleanup()
 
@@ -279,7 +301,7 @@ class _PmtMonitorBase(DaxClient, Experiment, abc.ABC):
         :return: A list with :class:`EdgeCounter` objects
         """
         # Obtain the detection interface
-        detection = self.registry.find_interface(DetectionInterface)  # type: ignore[type-abstract]
+        detection = self.registry.find_interface(PmtArrayInterface)  # type: ignore[type-abstract]
         # Return its PMT array
         return detection.get_pmt_array()
 

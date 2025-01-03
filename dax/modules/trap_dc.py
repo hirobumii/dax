@@ -85,8 +85,9 @@ class _SolutionAttrs:
 
 _SMART_DMA_CONFIG_T = typing.Dict[str, _SolutionAttrs]
 
-if typing.TYPE_CHECKING:
-    _DMA_HANDLE_H_T = typing.Tuple
+if typing.TYPE_CHECKING:  # pragma: no cover
+    # Type checking guard required because ARTIQ_MAJOR_VERSION cannot be resolved during type checking
+    _DMA_HANDLE_H_T = typing.Tuple[typing.Any, ...]
     _DMA_HANDLE_K_T = _DMA_HANDLE_H_T
     _PLACEHOLDER_HANDLE: _DMA_HANDLE_H_T = tuple()
 else:
@@ -96,7 +97,7 @@ else:
         # Handle type for kernels
         _DMA_HANDLE_K_T = TTuple([TInt32, TInt64, TInt32, TBool])
         _PLACEHOLDER_HANDLE: _DMA_HANDLE_H_T = (np.int32(-1), np.int64(-1), np.int32(-1), False)
-    else:
+    else:  # pragma: no cover
         _DMA_HANDLE_H_T = typing.Tuple[np.int32, np.int64, np.int32]
         _DMA_HANDLE_K_T = TTuple([TInt32, TInt64, TInt32])
         _PLACEHOLDER_HANDLE: _DMA_HANDLE_H_T = (np.int32(-1), np.int64(-1), np.int32(-1))

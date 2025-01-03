@@ -1396,8 +1396,10 @@ class HistogramAnalyzer:
                        width=bar_width, align='edge', label=label, **kwargs)
 
             # Formatting
-            ax.set_xlabel(x_label)
-            ax.set_ylabel(y_label)
+            if x_label is not None:
+                ax.set_xlabel(x_label)
+            if y_label is not None:
+                ax.set_ylabel(y_label)
             ax.xaxis.set_major_locator(matplotlib.ticker.MaxNLocator(integer=True))  # Only integer ticks
             ax.legend(loc=legend_loc)
             if title is not None:
@@ -1502,11 +1504,13 @@ class HistogramAnalyzer:
         # Plot
         fig, ax = plt.subplots(figsize=fig_size)
         for y, label in zip(probabilities, current_labels):
-            ax.plot(x_values, y, label=label, **kwargs)
+            ax.plot(x_values, y, label=label, **kwargs)  # type: ignore[arg-type]
 
         # Plot formatting
-        ax.set_xlabel(x_label)
-        ax.set_ylabel(y_label)
+        if x_label is not None:
+            ax.set_xlabel(x_label)
+        if y_label is not None:
+            ax.set_ylabel(y_label)
         ax.ticklabel_format(axis='x', scilimits=(0, 1), useOffset=use_offset)
         ax.tick_params(axis='x', labelrotation=x_label_rotation)
         ax.legend(loc=legend_loc)
@@ -1613,11 +1617,13 @@ class HistogramAnalyzer:
         # Plot
         fig, ax = plt.subplots(figsize=fig_size)
         for y, stdev, label in zip(mean_counts, stdev_counts, current_labels):
-            ax.errorbar(x_values, y, yerr=stdev, label=label, **kwargs)
+            ax.errorbar(x_values, y, yerr=stdev, label=label, **kwargs)  # type: ignore[arg-type]
 
         # Plot formatting
-        ax.set_xlabel(x_label)
-        ax.set_ylabel(y_label)
+        if x_label is not None:
+            ax.set_xlabel(x_label)
+        if y_label is not None:
+            ax.set_ylabel(y_label)
         ax.ticklabel_format(axis='x', scilimits=(0, 1), useOffset=use_offset)
         ax.tick_params(axis='x', labelrotation=x_label_rotation)
         ax.legend(loc=legend_loc)
@@ -1733,11 +1739,13 @@ class HistogramAnalyzer:
         # Plot
         fig, ax = plt.subplots(figsize=fig_size)
         for y, label in zip(y_data, current_labels):
-            ax.plot(x_values, y, label=label, **kwargs)
+            ax.plot(x_values, y, label=label, **kwargs)  # type: ignore[arg-type]
 
         # Plot formatting
-        ax.set_xlabel(x_label)
-        ax.set_ylabel(y_label)
+        if x_label is not None:
+            ax.set_xlabel(x_label)
+        if y_label is not None:
+            ax.set_ylabel(y_label)
         ax.ticklabel_format(axis='x', scilimits=(0, 1), useOffset=use_offset)
         ax.tick_params(axis='x', labelrotation=x_label_rotation)
         ax.legend(loc=legend_loc)
@@ -1828,11 +1836,13 @@ class HistogramAnalyzer:
 
         # Plot
         fig, ax = plt.subplots(figsize=fig_size)
-        ax.plot(x_values, state_probabilities, **kwargs)
+        ax.plot(x_values, state_probabilities, **kwargs)  # type: ignore[arg-type]
 
         # Plot formatting
-        ax.set_xlabel(x_label)
-        ax.set_ylabel(y_label)
+        if x_label is not None:
+            ax.set_xlabel(x_label)
+        if y_label is not None:
+            ax.set_ylabel(y_label)
         ax.ticklabel_format(axis='x', scilimits=(0, 1), useOffset=use_offset)
         ax.tick_params(axis='x', labelrotation=x_label_rotation)
         if title is not None:

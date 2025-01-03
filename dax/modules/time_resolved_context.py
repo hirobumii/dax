@@ -791,8 +791,10 @@ class TimeResolvedAnalyzer:
                 ax.plot(x_values, y, label=label, **kwargs)
 
             # Plot formatting
-            ax.set_xlabel(x_label)
-            ax.set_ylabel(y_label)
+            if x_label is not None:
+                ax.set_xlabel(x_label)
+            if y_label is not None:
+                ax.set_ylabel(y_label)
             ax.ticklabel_format(axis='x', scilimits=(0, 10))
             ax.legend(loc=legend_loc)
 

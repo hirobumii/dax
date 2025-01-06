@@ -226,7 +226,7 @@ class DaxHasKey(DaxBase, abc.ABC):
 
         :param key: The key of the system dataset
         :param value: The value to store
-        :param archive Flag to archive the value
+        :param archive: Flag to archive the value
         :param data_store: Flag to archive the value in the data store
         :raises ValueError: Raised if the key has an invalid format
         """
@@ -325,7 +325,7 @@ class DaxHasKey(DaxBase, abc.ABC):
         :param key: The key of the system dataset
         :param default: The default value to set the system dataset to if not present
         :param fallback: The fallback value to return if the system dataset is not present and no default provided
-        :param archive Flag to archive the value
+        :param archive: Flag to archive the value
         :param data_store: Flag to archive the value in the data store if the default value is used
         :return: The value of the system dataset or the default value
         :raises KeyError: Raised if the key was not present and no default or fallback was provided

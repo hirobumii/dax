@@ -34,7 +34,7 @@ dax.scan
 .. _dax.servo:
 
 dax.servo
---------
+---------
 
 .. automodule:: dax.servo
     :members:

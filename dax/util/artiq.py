@@ -629,7 +629,7 @@ def delay_build(cls: typing.Type[_E_T]) -> typing.Type[_E_T]:
     it does not show up in the ARTIQ dashboard.
 
     :param cls: The class to decorate
-    :returns: Decorated class which causes the :func:`build` phase to be delayed
+    :return: Decorated class which causes the :func:`build` phase to be delayed
     """
     assert issubclass(cls, artiq.language.environment.Experiment), 'Given class must inherit from Experiment'
     assert issubclass(cls, artiq.language.environment.HasEnvironment), 'Given class must inherit from HasEnvironment'

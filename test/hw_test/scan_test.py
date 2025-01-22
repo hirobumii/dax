@@ -7,7 +7,7 @@ import test.hw_test
 
 
 class _ScanExperiment(DaxScan, HasEnvironment):
-    ENABLE_SCAN_INDEX: typing.ClassVar[typing.Union[bool, DaxScanIndexType]] = False
+    ENABLE_SCAN_INDEX = False
 
     def build_scan(self) -> None:
         self.setattr_device('core')

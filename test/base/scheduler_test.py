@@ -3,8 +3,6 @@ import time
 import logging
 import typing
 import collections
-import contextlib
-import socket
 import abc
 import asyncio
 import sys
@@ -33,16 +31,9 @@ from dax.util.output import temp_dir
 import dax
 
 from test.environment import CI_ENABLED
+from test.network import find_free_port
 
 _NUM_WAVES = 5 if CI_ENABLED else 1
-
-
-def _find_free_port() -> int:
-    with contextlib.closing(socket.socket(socket.AF_INET, socket.SOCK_STREAM)) as s:
-        s.bind(('', 0))
-        s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-        return int(s.getsockname()[1])
-
 
 _LOCALHOST: str = '127.0.0.1'  # IPv4 for CI
 _ARTIQ_MASTER_NOTIFY_PORT: int = 3250
@@ -70,7 +61,7 @@ _DEVICE_DB: typing.Dict[str, typing.Any] = {
     'dax_scheduler': {
         'type': 'controller',
         'host': _LOCALHOST,
-        'port': _find_free_port(),
+        'port': find_free_port(),
     },
 }
 

@@ -10,7 +10,7 @@ dax.modules.beam\_manager module
     :show-inheritance:
 
 dax.modules.cool\_context module
------------------------------
+--------------------------------
 
 .. automodule:: dax.modules.cool_context
     :members:

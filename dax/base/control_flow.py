@@ -193,7 +193,7 @@ class DaxControlFlow(dax.base.system.DaxBase, abc.ABC):
     def _dax_control_flow_check_pause(self) -> TBool:
         """Internal function that returns :const:`True` if the main control loop should check for experiment pausing.
 
-        :returns: :const:`True` if the experiment should check for a pause condition.
+        :return: :const:`True` if the experiment should check for a pause condition.
         """
         return True
 

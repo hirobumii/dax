@@ -17,7 +17,7 @@ dependencies:
   - artiq=8
   - sipyco
   # Others
-  - python=3.11 # Match Python version of corresponding nixpkgs
+  - python=3.12 # Match Python version of corresponding nixpkgs
   - llvmlite
   # Packages required for testing
   - pytest

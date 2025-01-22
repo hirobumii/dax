@@ -5,7 +5,7 @@ import artiq.coredevice.core
 
 import dax.util.test.coredevice
 
-from test.environment import CI_ENABLED
+from test.environment import CI_ENABLED, NIX_ENV
 
 
 class _Driver:
@@ -46,6 +46,7 @@ def _run_test(cls):
     return obj
 
 
+@unittest.skipUnless(NIX_ENV, 'Not in a Nix environment')
 @unittest.skipUnless(CI_ENABLED, 'Not in a CI environment, skipping compilation test')
 class CompileTestCase2(unittest.TestCase):
 

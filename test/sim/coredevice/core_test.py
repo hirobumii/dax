@@ -15,6 +15,7 @@ from dax.util.artiq import get_managers
 
 from dax.util.artiq_version import ARTIQ_MAJOR_VERSION
 import test.sim.coredevice._compile_testcase as compile_testcase
+from test.environment import NIX_ENV
 
 
 class _BaseTestCase(unittest.TestCase):
@@ -197,6 +198,14 @@ class CoreCompileTestCase(CoreTestCase):
             'sim_args': {'compile': True},
         },
     }
+
+    @unittest.skipUnless(NIX_ENV, 'Not in a Nix environment')
+    def test_level(self):
+        super().test_level()
+
+    @unittest.skipUnless(NIX_ENV, 'Not in a Nix environment')
+    def test_compile(self):
+        super().test_compile()
 
 
 class CoreCoredeviceCompileTestCase(compile_testcase.CoredeviceCompileTestCase):

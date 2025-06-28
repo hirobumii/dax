@@ -11,6 +11,7 @@ from artiq.language.environment import NumberValue
 from artiq.language.types import TBool
 
 import dax.base.control_flow
+import dax.util.artiq_version
 import dax.util.ccb
 
 __all__ = ['DaxServo']
@@ -154,9 +155,12 @@ class DaxServo(dax.base.control_flow.DaxControlFlow, abc.ABC):
         # Add an argument for the number of servo iterations
         self._dax_servo_iterations = self.get_argument(
             'Servo iterations',
-            NumberValue(self.SERVO_ITERATIONS_DEFAULT, min=0, ndecimals=0, step=1),
+            NumberValue(
+                self.SERVO_ITERATIONS_DEFAULT,
+                **dax.util.artiq_version.number_value_kwargs(min=0, ndecimals=0, step=1),
+            ),
             group='DAX.servo',
-            tooltip='Number of servo iterations, 0 for an infinite run'
+            tooltip='Number of servo iterations, 0 for an infinite run',
         )
         self.update_kernel_invariants('_dax_servo_iterations')
 

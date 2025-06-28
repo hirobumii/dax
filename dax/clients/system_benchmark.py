@@ -7,6 +7,7 @@ import pstats
 import artiq.master.worker_db
 
 from dax.experiment import *
+from dax.util.artiq_version import number_value_kwargs
 import dax.util.units
 import dax.util.output
 
@@ -22,7 +23,10 @@ class SystemBenchmarkDaxInit(DaxClient, Experiment):
 
     def build(self) -> None:
         # Arguments
-        self.num_samples = self.get_argument('num_samples', NumberValue(5, min=1, step=1, ndecimals=0))
+        self.num_samples = self.get_argument(
+            'num_samples',
+            NumberValue(5, **number_value_kwargs(min=1, step=1, ndecimals=0)),
+        )
 
     def prepare(self) -> None:
         # Get the system

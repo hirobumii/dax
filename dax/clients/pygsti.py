@@ -29,6 +29,7 @@ from dax.interfaces.operation import OperationInterface
 from dax.interfaces.gate import GateInterface
 from dax.interfaces.data_context import DataContextInterface
 from dax.util.artiq import is_kernel, default_enumeration_value
+from dax.util.artiq_version import number_value_kwargs
 from dax.util.output import get_base_path
 
 __all__ = ['RandomizedBenchmarkingSQ', 'GateSetTomographySQ']
@@ -79,6 +80,22 @@ class _PygstiSingleQubitClientBase(DaxClient, Experiment):
     _PROTOCOL_TYPES: typing.ClassVar[typing.List[str]]
     """The available protocol types."""
 
+    _available_circuit_depths: typing.Dict[str, int]
+    _protocol_type: str
+    _operation_interface_key: str
+    _data_context_key: str
+    _max_depth: str
+    _num_samples: int
+    _target_qubit: int
+    _real_time: bool
+    _gate_delay: float
+    _check_pause_timeout: float
+    _partition_size: int
+    _verbosity: int
+    _plot_histograms: bool
+    _plot_probability: bool
+    _save_probability: bool
+
     def build(self) -> None:
         assert isinstance(self.MAX_CIRCUIT_DEPTH, int), 'Max circuit depth must be of type int'
         assert self.MAX_CIRCUIT_DEPTH > 1, 'Max circuit depth must be greater than one'
@@ -108,31 +125,31 @@ class _PygstiSingleQubitClientBase(DaxClient, Experiment):
         self._available_circuit_depths = {str(2 ** n): n for n in range(int(np.log2(self.MAX_CIRCUIT_DEPTH)))}
 
         # Add general arguments
-        self._protocol_type: str = self.get_argument(
+        self._protocol_type = self.get_argument(
             'Protocol type',
             default_enumeration_value(self._PROTOCOL_TYPES),
-            tooltip='The pyGSTi protocol type'
+            tooltip='The pyGSTi protocol type',
         )
-        self._operation_interface_key: str = self.get_argument(
+        self._operation_interface_key = self.get_argument(
             'Operation interface',
             default_enumeration_value(sorted(self._operation_interfaces), default=self.DEFAULT_OPERATION_KEY),
-            tooltip='The operation interface to use'
+            tooltip='The operation interface to use',
         )
-        self._data_context_key: str = self.get_argument(
+        self._data_context_key = self.get_argument(
             'Histogram context',
             default_enumeration_value(sorted(self._data_contexts)),
-            tooltip='The histogram/data context to use'
+            tooltip='The histogram/data context to use',
         )
-        self._max_depth: str = self.get_argument(
+        self._max_depth = self.get_argument(
             'Max depth',
             EnumerationValue(natsort.natsorted(self._available_circuit_depths)),
             tooltip='Maximum circuit depth (excluding inversion), automatically generates every power of 2 below '
-                    'this value as well'
+                    'this value as well',
         )
-        self._num_samples: int = self.get_argument(
+        self._num_samples = self.get_argument(
             'Number of samples',
-            NumberValue(100, min=1, ndecimals=0, step=1),
-            tooltip='Number of samples per circuit'
+            NumberValue(100, **number_value_kwargs(min=1, ndecimals=0, step=1)),
+            tooltip='Number of samples per circuit',
         )
         self.update_kernel_invariants('_num_samples')
 
@@ -141,61 +158,61 @@ class _PygstiSingleQubitClientBase(DaxClient, Experiment):
         self.add_arguments()
 
         # Advanced arguments
-        self._target_qubit: int = self.get_argument(
+        self._target_qubit = self.get_argument(
             'Target qubit',
-            NumberValue(0, min=0, ndecimals=0, step=1),
+            NumberValue(0, **number_value_kwargs(min=0, ndecimals=0, step=1)),
             group='Advanced',
-            tooltip='Target qubit to address (value is validated at runtime)'
+            tooltip='Target qubit to address (value is validated at runtime)',
         )
-        self._real_time: bool = self.get_argument(
+        self._real_time = self.get_argument(
             'Realtime gates',
             BooleanValue(True),
             group='Advanced',
-            tooltip='Compensate device configuration latencies for gates'
+            tooltip='Compensate device configuration latencies for gates',
         )
-        self._gate_delay: float = self.get_argument(
+        self._gate_delay = self.get_argument(
             'Gate delay',
             NumberValue(0 * us, unit='us', min=0 * us, step=1 * us),
             group='Advanced',
-            tooltip='Add additional delay time between gates'
+            tooltip='Add additional delay time between gates',
         )
-        self._check_pause_timeout: float = self.get_argument(
+        self._check_pause_timeout = self.get_argument(
             'Check pause timeout',
             NumberValue(3 * s, unit='s', min=0 * s, step=1 * s),
             group='Advanced',
-            tooltip='Minimum time between consecutive pause checks'
+            tooltip='Minimum time between consecutive pause checks',
         )
-        self._partition_size: int = self.get_argument(
+        self._partition_size = self.get_argument(
             'Partition size',
-            NumberValue(self.DEFAULT_PARTITION_SIZE, min=0, ndecimals=0, step=1),
+            NumberValue(self.DEFAULT_PARTITION_SIZE, **number_value_kwargs(min=0, ndecimals=0, step=1)),
             group='Advanced',
-            tooltip='Maximum partition size as number of gates (0 for no partition size limitation)'
+            tooltip='Maximum partition size as number of gates (0 for no partition size limitation)',
         )
         self.update_kernel_invariants('_target_qubit', '_gate_delay', '_check_pause_timeout')
 
         # pyGSTi arguments
-        self._verbosity: int = self.get_argument(
+        self._verbosity = self.get_argument(
             'Verbosity',
-            NumberValue(0, min=0, ndecimals=0, step=1),
+            NumberValue(0, **number_value_kwargs(min=0, ndecimals=0, step=1)),
             group='pyGSTi',
-            tooltip='pyGSTi verbosity level'
+            tooltip='pyGSTi verbosity level',
         )
 
         # Arguments for plotting
-        self._plot_histograms: bool = self.get_argument(
+        self._plot_histograms = self.get_argument(
             'Plot histograms', BooleanValue(False),
             group='Plot',
-            tooltip='Plot histograms at runtime'
+            tooltip='Plot histograms at runtime',
         )
-        self._plot_probability: bool = self.get_argument(
+        self._plot_probability = self.get_argument(
             'Plot probability', BooleanValue(False),
             group='Plot',
-            tooltip='Plot state probability at runtime (shows up as the mean count plot to include error bars)'
+            tooltip='Plot state probability at runtime (shows up as the mean count plot to include error bars)',
         )
-        self._save_probability: bool = self.get_argument(
+        self._save_probability = self.get_argument(
             'Save probability plot', BooleanValue(False),
             group='Plot',
-            tooltip='Probability plot will be saved as a PDF file (stored as mean count plots to include error bars)'
+            tooltip='Probability plot will be saved as a PDF file (stored as mean count plots to include error bars)',
         )
 
     def _add_arguments_internal(self) -> None:
@@ -498,33 +515,39 @@ class RandomizedBenchmarkingSQ(_PygstiSingleQubitClientBase):
     _DIRECT_RB_KEY: typing.ClassVar[str] = 'DirectRB'
     _PROTOCOL_TYPES = [_DIRECT_RB_KEY, _CLIFFORD_RB_KEY]
 
+    _num_circuits: int
+    _randomize_output: bool
+    _citerations: int
+    _num_processes: int
+    _seed: int
+
     def _add_arguments_internal(self) -> None:
-        self._num_circuits: int = self.get_argument(
+        self._num_circuits = self.get_argument(
             'Number of circuits',
-            NumberValue(10, min=1, ndecimals=0, step=1),
-            tooltip='Number of circuits to sample from'
+            NumberValue(10, **number_value_kwargs(min=1, ndecimals=0, step=1)),
+            tooltip='Number of circuits to sample from',
         )
-        self._randomize_output: bool = self.get_argument(
+        self._randomize_output = self.get_argument(
             'Randomize Output',
             BooleanValue(True),
-            tooltip='pyGSTi randomize output'
+            tooltip='pyGSTi randomize output',
         )
-        self._citerations: int = self.get_argument(
+        self._citerations = self.get_argument(
             'Citerataions',
-            NumberValue(20, min=1, ndecimals=0, step=1),
+            NumberValue(20, **number_value_kwargs(min=1, ndecimals=0, step=1)),
             tooltip='Number of compiling iterations in pyGSTi. Lower number can improve compiling time, '
-                    'at the cost of potentially less efficiently compiled circuits. pyGSTi default is 20.'
+                    'at the cost of potentially less efficiently compiled circuits. pyGSTi default is 20.',
         )
         cpu_count = multiprocessing.cpu_count()
-        self._num_processes: int = self.get_argument(
+        self._num_processes = self.get_argument(
             'Num processes',
-            NumberValue(max(1, cpu_count // 4), min=1, max=cpu_count, ndecimals=0, step=1),
-            tooltip='Number of processes to spawn for circuit compilation'
+            NumberValue(max(1, cpu_count // 4), **number_value_kwargs(min=1, max=cpu_count, ndecimals=0, step=1)),
+            tooltip='Number of processes to spawn for circuit compilation',
         )
-        self._seed: int = self.get_argument(
+        self._seed = self.get_argument(
             'Seed',
-            NumberValue(0, ndecimals=0, step=1),
-            tooltip='pyGSTi rng seed (0 for random seed)'
+            NumberValue(0, **number_value_kwargs(ndecimals=0, step=1)),
+            tooltip='pyGSTi rng seed (0 for random seed)',
         )
 
     def prepare(self) -> None:
@@ -547,10 +570,16 @@ class RandomizedBenchmarkingSQ(_PygstiSingleQubitClientBase):
         self.logger.debug('Creating compilations')
         compilations = {
             'absolute': pygsti.processors.CliffordCompilationRules.create_standard(
-                pspec, 'absolute', ('paulis', '1Qcliffords'), verbosity=self._verbosity
+                pspec,
+                'absolute',
+                ('paulis', '1Qcliffords'),
+                verbosity=self._verbosity,
             ),
             'paulieq': pygsti.processors.CliffordCompilationRules.create_standard(
-                pspec, 'paulieq', ('1Qcliffords', 'allcnots'), verbosity=self._verbosity
+                pspec,
+                'paulieq',
+                ('1Qcliffords', 'allcnots'),
+                verbosity=self._verbosity,
             ),
         }
 

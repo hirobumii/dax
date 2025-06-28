@@ -10,6 +10,7 @@ from dax.experiment import *
 from dax.interfaces.detection import PmtArrayInterface
 from dax.util.ccb import get_ccb_tool, CcbTool, CcbToolBase
 from dax.util.artiq import is_kernel
+from dax.util.artiq_version import number_value_kwargs
 from dax.util.units import time_to_str
 
 __all__ = ['PmtMonitor', 'MultiPmtMonitor', 'HistogramPmtMonitor']
@@ -51,6 +52,21 @@ class _PmtMonitorBase(DaxClient, Experiment, abc.ABC):
     DAX_INIT = False
     """Disable DAX init."""
 
+    pmt_array: typing.List[artiq.coredevice.edge_counter.EdgeCounter]
+    scheduler: typing.Any
+    ccb: typing.Any
+    detection_window: float
+    detection_delay: float
+    buffer_size: int
+    reset_at_exit: bool
+    count_scale_label: str
+    dataset_key: str
+    create_applet: bool
+    applet_update_delay: float
+    applet_auto_close: bool
+    detection_delay_mu: np.int64
+    y_scalar: float
+
     def build(self) -> None:
         assert isinstance(self.APPLET_GROUP, str), 'Applet group must be of type str'
         assert isinstance(self.DEFAULT_DATASET, str), 'Default dataset must be of type str'
@@ -77,7 +93,7 @@ class _PmtMonitorBase(DaxClient, Experiment, abc.ABC):
         self.set_default_scheduling(priority=self.DEFAULT_PRIORITY)
 
         # Obtain the PMT array
-        self.pmt_array: typing.List[artiq.coredevice.edge_counter.EdgeCounter] = self.get_pmt_array()
+        self.pmt_array = self.get_pmt_array()
         assert isinstance(self.pmt_array, list), 'PMT array is not a list'
         self.update_kernel_invariants('pmt_array')
         self.logger.debug(f'Found PMT array with {len(self.pmt_array)} channel(s)')
@@ -89,32 +105,35 @@ class _PmtMonitorBase(DaxClient, Experiment, abc.ABC):
         self.update_kernel_invariants('scheduler')
 
         # Standard arguments
-        self.detection_window: float = self.get_argument(
+        self.detection_window = self.get_argument(
             'PMT detection window size',
             NumberValue(100 * ms, unit='ms', min=0.0),
-            tooltip='Detection window duration'
+            tooltip='Detection window duration',
         )
-        self.detection_delay: float = self.get_argument(
+        self.detection_delay = self.get_argument(
             'PMT detection delay',
             NumberValue(0 * ms, unit='ms', min=0.0),
-            tooltip='Delay between detection windows (when set to zero, the delay will be 8 machine units)'
+            tooltip='Delay between detection windows (when set to zero, the delay will be 8 machine units)',
         )
-        self.buffer_size: int = self.get_argument(
+        self.buffer_size = self.get_argument(
             'Buffer size',
-            NumberValue(self.DEFAULT_BUFFER_SIZE, min=1, max=self.MAX_BUFFER_SIZE, ndecimals=0, step=1),
-            tooltip='Buffer size in number of samples'
+            NumberValue(
+                self.DEFAULT_BUFFER_SIZE,
+                **number_value_kwargs(min=1, max=self.MAX_BUFFER_SIZE, ndecimals=0, step=1),
+            ),
+            tooltip='Buffer size in number of samples',
         )
-        self.reset_at_exit: bool = self.get_argument(
+        self.reset_at_exit = self.get_argument(
             'Reset at exit',
             BooleanValue(self.DEFAULT_RESET_AT_EXIT),
             tooltip='Call core.reset() at exit to drop data in buffers\n'
                     'If disabled, the next experiment **must** call core.reset() to ensure buffers are cleared\n'
-                    'Disabled by default as it can cause double-reset issues in some specific cases'
+                    'Disabled by default as it can cause double-reset issues in some specific cases',
         )
-        self.count_scale_label: str = self.get_argument(
+        self.count_scale_label = self.get_argument(
             'PMT count scale',
             EnumerationValue(list(self._COUNT_SCALES), default='kHz'),
-            tooltip='Scaling factor for the PMT counts graph'
+            tooltip='Scaling factor for the PMT counts graph',
         )
         self.update_kernel_invariants('detection_window', 'buffer_size', 'reset_at_exit')
 
@@ -124,31 +143,31 @@ class _PmtMonitorBase(DaxClient, Experiment, abc.ABC):
 
         # Dataset related arguments
         self._add_arguments_dataset()
-        self.dataset_key: str = self.get_argument(
+        self.dataset_key = self.get_argument(
             'Dataset key',
             StringValue(self.DEFAULT_DATASET),
             group='Dataset',
-            tooltip='Dataset key to which plotting data will be written'
+            tooltip='Dataset key to which plotting data will be written',
         )
 
         # Applet specific arguments
-        self.create_applet: bool = self.get_argument(
+        self.create_applet = self.get_argument(
             'Create applet',
             BooleanValue(True),
             group='Applet',
-            tooltip='Call CCB create applet command at start'
+            tooltip='Call CCB create applet command at start',
         )
-        self.applet_update_delay: float = self.get_argument(
+        self.applet_update_delay = self.get_argument(
             'Applet update delay',
             NumberValue(self.DEFAULT_APPLET_UPDATE_DELAY, unit='s', min=0.1, step=0.1),
             group='Applet',
-            tooltip='Delay between plot interface updates'
+            tooltip='Delay between plot interface updates',
         )
-        self.applet_auto_close: bool = self.get_argument(
+        self.applet_auto_close = self.get_argument(
             'Close applet automatically',
             BooleanValue(True),
             group='Applet',
-            tooltip='Close applet when experiment is terminated'
+            tooltip='Close applet when experiment is terminated',
         )
         self._add_arguments_applet()
 
@@ -174,13 +193,13 @@ class _PmtMonitorBase(DaxClient, Experiment, abc.ABC):
         # Convert the detection delay to machine units
         # The lowest number of machine units required to separate two events is ``core.ref_multiplier``
         # Without event separation, the core device fuses consecutive detection windows to one
-        self.detection_delay_mu: np.int64 = np.int64(max(self.core.seconds_to_mu(self.detection_delay),
-                                                         self.core.ref_multiplier))
+        self.detection_delay_mu = np.int64(max(self.core.seconds_to_mu(self.detection_delay),
+                                               self.core.ref_multiplier))
         self.update_kernel_invariants('detection_delay_mu')
 
         if self.count_scale_label != self._RAW_COUNT:
             # Pre-calculate Y-scalar
-            self.y_scalar: float = 1.0 / self.detection_window / self._COUNT_SCALES[self.count_scale_label]
+            self.y_scalar = 1.0 / self.detection_window / self._COUNT_SCALES[self.count_scale_label]
         else:
             # No scaling
             self.y_scalar = 1.0
@@ -317,6 +336,17 @@ class _PmtMonitorTimeSeriesBase(_PmtMonitorBase, abc.ABC):
     DATA_CLEANUP_PRESERVE_MULTIPLIER: typing.ClassVar[int] = 2
     """Data cleanup will preserve the number of samples in a window multiplied by this value."""
 
+    sliding_window: int
+    reset_data: bool
+    reset_data_resume: bool
+    auto_data_cleanup: bool
+    archive_data: bool
+    subsample: int
+    dataset_kwargs: typing.Dict[str, typing.Any]
+    window_size_samples: int
+    data_cleanup_threshold: int
+    _data: typing.List[typing.Any]
+
     @abc.abstractmethod
     def _create_applet(self, *args: typing.Any, **kwargs: typing.Any) -> None:  # pragma: no cover
         """Create applet.
@@ -327,44 +357,44 @@ class _PmtMonitorTimeSeriesBase(_PmtMonitorBase, abc.ABC):
         pass
 
     def _add_arguments_internal(self) -> None:
-        self.sliding_window: int = self.get_argument(
+        self.sliding_window = self.get_argument(
             'Data window size',
-            NumberValue(self.DEFAULT_SLIDING_WINDOW_SIZE, unit='s', min=0, ndecimals=0, step=10),
-            tooltip='Data window size (use 0 for infinite window size)'
+            NumberValue(self.DEFAULT_SLIDING_WINDOW_SIZE, unit='s', **number_value_kwargs(min=0, ndecimals=0, step=10)),
+            tooltip='Data window size (use 0 for infinite window size)',
         )
 
     def _add_arguments_dataset(self) -> None:
-        self.reset_data: bool = self.get_argument(
+        self.reset_data = self.get_argument(
             'Reset data',
             BooleanValue(True),
             group='Dataset',
-            tooltip='Clear old data at start'
+            tooltip='Clear old data at start',
         )
-        self.reset_data_resume: bool = self.get_argument(
+        self.reset_data_resume = self.get_argument(
             'Reset data when resuming',
             BooleanValue(False),
             group='Dataset',
-            tooltip='Clear old data when resuming from a pause'
+            tooltip='Clear old data when resuming from a pause',
         )
-        self.auto_data_cleanup: bool = self.get_argument(
+        self.auto_data_cleanup = self.get_argument(
             'Automatic data cleanup',
             BooleanValue(True),
             group='Dataset',
-            tooltip='Clean data outside the window periodically (does not clean data if data window size is infinite)'
+            tooltip='Clean data outside the window periodically (does not clean data if data window size is infinite)',
         )
-        self.archive_data: bool = self.get_argument(
+        self.archive_data = self.get_argument(
             'Archive data',
             BooleanValue(False),
             group='Dataset',
-            tooltip='Archive the obtained data in the HDF5 output file'
+            tooltip='Archive the obtained data in the HDF5 output file',
         )
 
     def _add_arguments_applet(self) -> None:
-        self.subsample: int = self.get_argument(
+        self.subsample = self.get_argument(
             'Subsample',
-            NumberValue(self.DEFAULT_SUBSAMPLE_FACTOR, min=0, ndecimals=0, step=1),
+            NumberValue(self.DEFAULT_SUBSAMPLE_FACTOR, **number_value_kwargs(min=0, ndecimals=0, step=1)),
             group='Applet',
-            tooltip='Subsample data by the given factor before plotting (<=1 for no subsampling)'
+            tooltip='Subsample data by the given factor before plotting (<=1 for no subsampling)',
         )
 
     def build(self) -> None:
@@ -387,7 +417,7 @@ class _PmtMonitorTimeSeriesBase(_PmtMonitorBase, abc.ABC):
         super().prepare()
 
         # Prepare dataset kwargs
-        self.dataset_kwargs: typing.Dict[str, typing.Any] = {
+        self.dataset_kwargs = {
             'archive': self.archive_data, 'broadcast': True, 'persist': False
         }
 
@@ -397,14 +427,14 @@ class _PmtMonitorTimeSeriesBase(_PmtMonitorBase, abc.ABC):
 
         if self.sliding_window > 0:
             # Calculate window size in samples
-            self.window_size_samples: int = round(self.sliding_window / (self.detection_window + self.detection_delay))
+            self.window_size_samples = round(self.sliding_window / (self.detection_window + self.detection_delay))
         else:
             # Disable sliding window
             self.window_size_samples = 0
 
         if self.auto_data_cleanup and self.window_size_samples > 0:
             # Calculate threshold for data cleanup
-            self.data_cleanup_threshold: int = self.window_size_samples * self.DATA_CLEANUP_THRESHOLD_MULTIPLIER
+            self.data_cleanup_threshold = self.window_size_samples * self.DATA_CLEANUP_THRESHOLD_MULTIPLIER
         else:
             # Disable automatic data cleanup
             self.auto_data_cleanup = False
@@ -414,7 +444,7 @@ class _PmtMonitorTimeSeriesBase(_PmtMonitorBase, abc.ABC):
         # Initial value is reset to an empty list or try to obtain the previous value defaulting to an empty list
         if self.reset_data:
             self.logger.info('Starting with empty dataset')
-            self._data: typing.List[typing.Any] = []
+            self._data = []
         else:
             previous_data = self.get_dataset(self.dataset_key, default=[], archive=False)
             if isinstance(previous_data, list):
@@ -501,6 +531,12 @@ class PmtMonitor(_PmtMonitorTimeSeriesBase):
     _BIG_NUMBER: typing.ClassVar[str] = 'Big number'
     """Key for big number applet type."""
 
+    _applet_types: typing.Dict[str, typing.Callable[..., None]]
+    pmt_channel: int
+    applet_type: str
+    moving_average: int
+    num_digits: int
+
     def _add_arguments_internal(self) -> None:
         assert isinstance(self.DEFAULT_MOVING_AVERAGE_PLOT_XY, int)
         assert self.DEFAULT_MOVING_AVERAGE_PLOT_XY >= 0, 'Default moving average window size must be zero or greater'
@@ -511,21 +547,21 @@ class PmtMonitor(_PmtMonitorTimeSeriesBase):
         super()._add_arguments_internal()
 
         # Dict with available applet types
-        self._applet_types: typing.Dict[str, typing.Callable[..., None]] = {
+        self._applet_types = {
             self._PLOT_XY: self.ccb.plot_xy,
             self._BIG_NUMBER: self.ccb.big_number,
         }
 
         # Arguments
-        self.pmt_channel: int = self.get_argument(
+        self.pmt_channel = self.get_argument(
             'PMT channel',
-            NumberValue(0, step=1, min=0, max=len(self.pmt_array) - 1, ndecimals=0),
-            tooltip='PMT channel to monitor'
+            NumberValue(0, **number_value_kwargs(step=1, min=0, max=len(self.pmt_array) - 1, ndecimals=0)),
+            tooltip='PMT channel to monitor',
         )
-        self.applet_type: str = self.get_argument(
+        self.applet_type = self.get_argument(
             'Applet type',
             EnumerationValue(list(self._applet_types), default=self._PLOT_XY),
-            tooltip='Choose an applet type'
+            tooltip='Choose an applet type',
         )
         self.update_kernel_invariants('pmt_channel')
 
@@ -534,19 +570,19 @@ class PmtMonitor(_PmtMonitorTimeSeriesBase):
         super()._add_arguments_applet()
 
         # Plot XY applet args
-        self.moving_average: int = self.get_argument(
+        self.moving_average = self.get_argument(
             'Moving average',
-            NumberValue(self.DEFAULT_MOVING_AVERAGE_PLOT_XY, step=1, min=0, ndecimals=0),
+            NumberValue(self.DEFAULT_MOVING_AVERAGE_PLOT_XY, **number_value_kwargs(step=1, min=0, ndecimals=0)),
             group='Applet',
             tooltip='Number of samples used for uniform moving average window '
-                    '(0 to disable moving average, for plot XY applet only)'
+                    '(0 to disable moving average, for plot XY applet only)',
         )
         # Big number applet args
-        self.num_digits: int = self.get_argument(
+        self.num_digits = self.get_argument(
             'Num digits',
-            NumberValue(self.DEFAULT_NUM_DIGITS_BIG_NUMBER, step=1, min=0, max=99, ndecimals=0),
+            NumberValue(self.DEFAULT_NUM_DIGITS_BIG_NUMBER, **number_value_kwargs(step=1, min=0, max=99, ndecimals=0)),
             group='Applet',
-            tooltip='Number of digits to show (for big number applet only)'
+            tooltip='Number of digits to show (for big number applet only)',
         )
 
     def _create_applet(self, *args: typing.Any, **kwargs: typing.Any) -> None:
@@ -592,6 +628,9 @@ class MultiPmtMonitor(_PmtMonitorTimeSeriesBase):
     TITLES: typing.ClassVar[typing.Sequence[typing.Optional[str]]] = []
     """A sequence of applet titles when using separate applets."""
 
+    separate_applets: bool
+    enabled_channels: typing.List[bool]
+
     def _add_arguments_internal(self) -> None:
         assert isinstance(self.TITLES, collections.abc.Sequence), 'Separate titles must be a sequence'
         assert not self.TITLES or len(self.TITLES) == len(self.pmt_array), \
@@ -602,18 +641,18 @@ class MultiPmtMonitor(_PmtMonitorTimeSeriesBase):
         super()._add_arguments_internal()
 
         # Arguments
-        self.separate_applets: bool = self.get_argument(
+        self.separate_applets = self.get_argument(
             'Separate applets',
             BooleanValue(False),
-            tooltip='Create a separate applet for each PMT'
+            tooltip='Create a separate applet for each PMT',
         )
 
         # Channels
-        self.enabled_channels: typing.List[bool] = [
+        self.enabled_channels = [
             self.get_argument(
                 f'Channel {i}',
                 BooleanValue(True), group='Channels',
-                tooltip=f'Enable monitoring for channel {i}'
+                tooltip=f'Enable monitoring for channel {i}',
             )
             for i in range(len(self.pmt_array))]
         self.update_kernel_invariants('enabled_channels')

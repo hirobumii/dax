@@ -28,6 +28,7 @@ import dax.base.system
 import dax.base.exceptions
 import dax.util.output
 import dax.util.artiq
+import dax.util.artiq_version
 import dax.util.experiments
 
 __all__ = ['NodeAction', 'Policy', 'Job', 'Trigger',
@@ -1373,61 +1374,82 @@ class DaxScheduler(dax.base.system.DaxHasKey, abc.ABC):
 
         # Scheduling arguments
         default_scheduling_policy: str = str(self.DEFAULT_SCHEDULING_POLICY)
-        self._policy_arg = self.get_argument('Scheduling policy',
-                                             artiq.experiment.EnumerationValue(sorted(str(p) for p in Policy),
-                                                                               default=default_scheduling_policy),
-                                             tooltip='Scheduling policy',
-                                             group='Scheduler')
-        self._reverse = self.get_argument('Reverse wave',
-                                          artiq.experiment.BooleanValue(self.DEFAULT_REVERSE_WAVE),
-                                          tooltip='Reverse the wave direction when traversing the graph',
-                                          group='Scheduler')
-        self._wave_interval = self.get_argument('Wave interval',
-                                                artiq.experiment.NumberValue(self.DEFAULT_WAVE_INTERVAL, 's',
-                                                                             min=1.0, step=1.0),
-                                                tooltip='Interval to visit nodes',
-                                                group='Scheduler')
-        self._clock_period = self.get_argument('Clock period',
-                                               artiq.experiment.NumberValue(self.DEFAULT_CLOCK_PERIOD, 's',
-                                                                            min=0.1, step=0.1),
-                                               tooltip='Internal scheduler clock period',
-                                               group='Scheduler')
+        self._policy_arg = self.get_argument(
+            'Scheduling policy',
+            artiq.experiment.EnumerationValue(sorted(str(p) for p in Policy), default=default_scheduling_policy),
+            tooltip='Scheduling policy',
+            group='Scheduler',
+        )
+        self._reverse = self.get_argument(
+            'Reverse wave',
+            artiq.experiment.BooleanValue(self.DEFAULT_REVERSE_WAVE),
+            tooltip='Reverse the wave direction when traversing the graph',
+            group='Scheduler',
+        )
+        self._wave_interval = self.get_argument(
+            'Wave interval',
+            artiq.experiment.NumberValue(self.DEFAULT_WAVE_INTERVAL, 's', min=1.0, step=1.0),
+            tooltip='Interval to visit nodes',
+            group='Scheduler',
+        )
+        self._clock_period = self.get_argument(
+            'Clock period',
+            artiq.experiment.NumberValue(self.DEFAULT_CLOCK_PERIOD, 's', min=0.1, step=0.1),
+            tooltip='Internal scheduler clock period',
+            group='Scheduler',
+        )
         if self.CONTROLLER is None:
             self._enable_controller = False
         else:
-            self._enable_controller = self.get_argument('Enable controller',
-                                                        artiq.experiment.BooleanValue(True),
-                                                        tooltip='Enable the scheduler controller',
-                                                        group='Scheduler')
+            self._enable_controller = self.get_argument(
+                'Enable controller',
+                artiq.experiment.BooleanValue(True),
+                tooltip='Enable the scheduler controller',
+                group='Scheduler',
+            )
 
         # Node arguments
-        self._reset_nodes = self.get_argument('Reset nodes',
-                                              artiq.experiment.BooleanValue(self.DEFAULT_RESET_NODES),
-                                              tooltip='Reset the node states at scheduler startup',
-                                              group='Nodes')
-        self._cancel_nodes = self.get_argument('Cancel nodes at exit',
-                                               artiq.experiment.BooleanValue(self.DEFAULT_CANCEL_NODES),
-                                               tooltip='Cancel the submit action of nodes during scheduler exit',
-                                               group='Nodes')
-        self._job_pipeline = self.get_argument('Job pipeline',
-                                               artiq.experiment.StringValue(self.DEFAULT_JOB_PIPELINE),
-                                               tooltip='Default pipeline to submit jobs to',
-                                               group='Nodes')
-        self._job_priority = self.get_argument('Job priority',
-                                               artiq.experiment.NumberValue(self.DEFAULT_JOB_PRIORITY,
-                                                                            step=1, ndecimals=0),
-                                               tooltip='Baseline job priority',
-                                               group='Nodes')
+        self._reset_nodes = self.get_argument(
+            'Reset nodes',
+            artiq.experiment.BooleanValue(self.DEFAULT_RESET_NODES),
+            tooltip='Reset the node states at scheduler startup',
+            group='Nodes',
+        )
+        self._cancel_nodes = self.get_argument(
+            'Cancel nodes at exit',
+            artiq.experiment.BooleanValue(self.DEFAULT_CANCEL_NODES),
+            tooltip='Cancel the submit action of nodes during scheduler exit',
+            group='Nodes',
+        )
+        self._job_pipeline = self.get_argument(
+            'Job pipeline',
+            artiq.experiment.StringValue(self.DEFAULT_JOB_PIPELINE),
+            tooltip='Default pipeline to submit jobs to',
+            group='Nodes',
+        )
+        self._job_priority = self.get_argument(
+            'Job priority',
+            artiq.experiment.NumberValue(
+                self.DEFAULT_JOB_PRIORITY,
+                **dax.util.artiq_version.number_value_kwargs(step=1, ndecimals=0),
+            ),
+            tooltip='Baseline job priority',
+            group='Nodes',
+        )
 
         # Graph arguments
-        self._reduce_graph = self.get_argument('Reduce graph',
-                                               artiq.experiment.BooleanValue(True),
-                                               tooltip='Use transitive reduction of the dependency graph',
-                                               group='Dependency graph')
-        self._view_graph = self.get_argument('View graph',
-                                             artiq.experiment.BooleanValue(False),
-                                             tooltip='View the dependency graph at startup',
-                                             group='Dependency graph')
+        self._reduce_graph = self.get_argument(
+            'Reduce graph',
+            artiq.experiment.BooleanValue(True),
+            tooltip='Use transitive reduction of the dependency graph',
+            group='Dependency graph',
+        )
+        self._view_graph = self.get_argument(
+            'View graph',
+            artiq.experiment.BooleanValue(False),
+            tooltip='View the dependency graph at startup',
+            group='Dependency graph',
+        )
 
         # Call super and forward arguments, for compatibility with other libraries
         # noinspection PyArgumentList
@@ -1924,33 +1946,46 @@ class _DaxSchedulerClient(dax.base.system.DaxBase, artiq.experiment.Experiment):
         self.set_default_scheduling(pipeline_name=f'_{self.SCHEDULER_NAME}')
 
         # Arguments
-        self._node = self.get_argument('Node',
-                                       artiq.experiment.EnumerationValue(self.NODE_NAMES),
-                                       tooltip='Node to submit')
-        self._action = self.get_argument('Action',
-                                         artiq.experiment.EnumerationValue(self._NODE_ACTION_NAMES,
-                                                                           default=str(NodeAction.FORCE)),
-                                         tooltip='Initial node action')
-        self._policy = self.get_argument('Policy',
-                                         artiq.experiment.EnumerationValue(self._POLICY_NAMES,
-                                                                           default=self._SCHEDULER_SETTING),
-                                         tooltip='Scheduling policy')
-        self._reverse = self.get_argument('Reverse',
-                                          artiq.experiment.EnumerationValue(sorted(self._REVERSE_DICT),
-                                                                            default=self._SCHEDULER_SETTING),
-                                          tooltip='Reverse the wave direction when traversing the graph')
-        self._priority = self.get_argument('Priority',
-                                           artiq.experiment.NumberValue(0, step=1, ndecimals=0),
-                                           tooltip='Baseline job priority')
-        self._depth = self.get_argument('Depth',
-                                        artiq.experiment.NumberValue(-1, min=-1, step=1, ndecimals=0),
-                                        tooltip='Maximum recursion depth (`-1` for infinite recursion depth)')
-        self._start_depth = self.get_argument('Start depth',
-                                              artiq.experiment.NumberValue(0, min=0, step=1, ndecimals=0),
-                                              tooltip='Depth to start visiting nodes (`0` to start at the root nodes)')
-        self._block = self.get_argument('Block',
-                                        artiq.experiment.BooleanValue(True),
-                                        tooltip='Block until the request was handled')
+        self._node = self.get_argument(
+            'Node',
+            artiq.experiment.EnumerationValue(self.NODE_NAMES),
+            tooltip='Node to submit',
+        )
+        self._action = self.get_argument(
+            'Action',
+            artiq.experiment.EnumerationValue(self._NODE_ACTION_NAMES, default=str(NodeAction.FORCE)),
+            tooltip='Initial node action',
+        )
+        self._policy = self.get_argument(
+            'Policy',
+            artiq.experiment.EnumerationValue(self._POLICY_NAMES, default=self._SCHEDULER_SETTING),
+            tooltip='Scheduling policy',
+        )
+        self._reverse = self.get_argument(
+            'Reverse',
+            artiq.experiment.EnumerationValue(sorted(self._REVERSE_DICT), default=self._SCHEDULER_SETTING),
+            tooltip='Reverse the wave direction when traversing the graph',
+        )
+        self._priority = self.get_argument(
+            'Priority',
+            artiq.experiment.NumberValue(0, **dax.util.artiq_version.number_value_kwargs(step=1, ndecimals=0)),
+            tooltip='Baseline job priority',
+        )
+        self._depth = self.get_argument(
+            'Depth',
+            artiq.experiment.NumberValue(-1, **dax.util.artiq_version.number_value_kwargs(min=-1, step=1, ndecimals=0)),
+            tooltip='Maximum recursion depth (`-1` for infinite recursion depth)',
+        )
+        self._start_depth = self.get_argument(
+            'Start depth',
+            artiq.experiment.NumberValue(0, **dax.util.artiq_version.number_value_kwargs(min=0, step=1, ndecimals=0)),
+            tooltip='Depth to start visiting nodes (`0` to start at the root nodes)',
+        )
+        self._block = self.get_argument(
+            'Block',
+            artiq.experiment.BooleanValue(True),
+            tooltip='Block until the request was handled',
+        )
 
         # Get the DAX scheduler controller
         self._dax_scheduler = self.get_device(self.CONTROLLER_KEY)

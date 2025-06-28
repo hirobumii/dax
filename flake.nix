@@ -1,6 +1,6 @@
 {
   inputs = {
-    artiqpkgs.url = git+https://github.com/m-labs/artiq?ref=release-8;
+    artiqpkgs.url = git+https://github.com/m-labs/artiq.git?ref=release-8;
     nixpkgs.follows = "artiqpkgs/nixpkgs";
     sipyco.follows = "artiqpkgs/sipyco";
     flake8-artiq = {

@@ -142,16 +142,13 @@ class NodeAction(enum.Enum):
         return self.name
 
 
-_P_T = typing.Mapping[typing.Tuple[NodeAction, NodeAction], NodeAction]  # Policy enum type
-
-
 class Policy(enum.Enum):
     """Policy enumeration for the scheduler.
 
     The policy enumeration includes definitions for the policies using a mapping table.
     """
 
-    LAZY: _P_T = types.MappingProxyType({
+    LAZY = types.MappingProxyType({
         (NodeAction.PASS, NodeAction.PASS): NodeAction.PASS,
         (NodeAction.PASS, NodeAction.RUN): NodeAction.RUN,
         (NodeAction.PASS, NodeAction.FORCE): NodeAction.RUN,
@@ -164,7 +161,7 @@ class Policy(enum.Enum):
     })
     """Lazy scheduling policy."""
 
-    GREEDY: _P_T = types.MappingProxyType({
+    GREEDY = types.MappingProxyType({
         (NodeAction.PASS, NodeAction.PASS): NodeAction.PASS,
         (NodeAction.PASS, NodeAction.RUN): NodeAction.RUN,
         (NodeAction.PASS, NodeAction.FORCE): NodeAction.RUN,
@@ -186,7 +183,7 @@ class Policy(enum.Enum):
         """
         assert isinstance(previous, NodeAction)
         assert isinstance(current, NodeAction)
-        policy: _P_T = self.value
+        policy = self.value
         return policy[previous, current]
 
     @classmethod

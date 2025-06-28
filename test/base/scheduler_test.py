@@ -690,7 +690,7 @@ class LazySchedulerTestCase(unittest.TestCase):
     def test_node_name_conflict(self):
         class S(_Scheduler):
             # noinspection PyGlobalUndefined
-            global _JobA
+            global _JobA  # noqa: F824
             NODES = [_JobA]
 
         # noinspection PyShadowingNames
@@ -706,7 +706,7 @@ class LazySchedulerTestCase(unittest.TestCase):
     def test_node_name_conflict2(self):
         class S(_Scheduler):
             # noinspection PyGlobalUndefined
-            global _JobA
+            global _JobA  # noqa: F824
             NODES = [_JobA]
 
         # noinspection PyShadowingNames

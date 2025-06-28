@@ -1504,7 +1504,7 @@ class HistogramAnalyzer:
         # Plot
         fig, ax = plt.subplots(figsize=fig_size)
         for y, label in zip(probabilities, current_labels):
-            ax.plot(x_values, y, label=label, **kwargs)  # type: ignore[arg-type]
+            ax.plot(x_values, y, label=label, **kwargs)
 
         # Plot formatting
         if x_label is not None:
@@ -1617,7 +1617,7 @@ class HistogramAnalyzer:
         # Plot
         fig, ax = plt.subplots(figsize=fig_size)
         for y, stdev, label in zip(mean_counts, stdev_counts, current_labels):
-            ax.errorbar(x_values, y, yerr=stdev, label=label, **kwargs)  # type: ignore[arg-type]
+            ax.errorbar(x_values, y, yerr=stdev, label=label, **kwargs)
 
         # Plot formatting
         if x_label is not None:
@@ -1739,7 +1739,7 @@ class HistogramAnalyzer:
         # Plot
         fig, ax = plt.subplots(figsize=fig_size)
         for y, label in zip(y_data, current_labels):
-            ax.plot(x_values, y, label=label, **kwargs)  # type: ignore[arg-type]
+            ax.plot(x_values, y, label=label, **kwargs)
 
         # Plot formatting
         if x_label is not None:
@@ -1836,7 +1836,7 @@ class HistogramAnalyzer:
 
         # Plot
         fig, ax = plt.subplots(figsize=fig_size)
-        ax.plot(x_values, state_probabilities, **kwargs)  # type: ignore[arg-type]
+        ax.plot(x_values, state_probabilities, **kwargs)
 
         # Plot formatting
         if x_label is not None:

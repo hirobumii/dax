@@ -172,7 +172,7 @@ class CoreDMA(DaxSimDevice):
             return self.recorder
     else:
         @kernel
-        def record(self, name):  # type: (str) -> DMARecordContextManager
+        def record(self, name):  # type: ignore[misc,no-untyped-def]
             self.epoch += 1
             self.recorder.name = name
             return self.recorder

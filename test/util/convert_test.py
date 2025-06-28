@@ -1,6 +1,5 @@
 import unittest
 import numpy as np
-import warnings
 
 from dax.util.artiq import is_portable
 import dax.util.convert
@@ -36,9 +35,8 @@ class ConvertTestCase(unittest.TestCase):
             with self.subTest(measurements=measurements):
                 result = dax.util.convert.list_to_int32(measurements)
                 self.assertIsInstance(result, np.int32)
-                with warnings.catch_warnings():
-                    warnings.simplefilter('ignore', category=DeprecationWarning)
-                    self.assertEqual(result, np.int32(ref))
+                # Suppress numpy int32 overflow error by using intermediate larger type
+                self.assertEqual(result, np.int32(np.int64(ref)))
 
     def test_list_to_int64(self):
         data = [

@@ -4,7 +4,7 @@ channels:
   - conda-forge
 dependencies:
   # DAX dependencies
-  - numpy<2 # Constrain version for potential compatibility issues
+  - numpy
   - scipy
   - pyvcd
   - natsort

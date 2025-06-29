@@ -6,8 +6,11 @@ import numpy as np
 
 from artiq.language.core import kernel, portable, rpc, at_mu, now_mu, delay_mu, sequential, set_time_manager
 from artiq.language.types import TNone, TInt64
-from artiq.compiler.embedding import EmbeddingMap  # type: ignore[import-untyped]
 import artiq.coredevice.core
+
+# Must be imported after artiq.compiler.transforms (which is imported in artiq.coredevice.core)
+# If not, a recursive import occurs
+from artiq.compiler.embedding import EmbeddingMap  # type: ignore[import-untyped]
 
 from dax.util.artiq_version import ARTIQ_MAJOR_VERSION
 from dax.sim.device import DaxSimDevice

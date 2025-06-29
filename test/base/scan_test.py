@@ -55,13 +55,13 @@ class _MockScan1(DaxScan, _MockSystem):
     def _dax_control_flow_setup(self) -> None:
         self.counter['_dax_control_flow_setup'] += 1
 
-    def device_setup(self):  # type: () -> None
+    def device_setup(self):
         self.counter['device_setup'] += 1
 
     def run_point(self, point, index):
         self.counter['run_point'] += 1
 
-    def device_cleanup(self):  # type: () -> None
+    def device_cleanup(self):
         self.counter['device_cleanup'] += 1
 
     def _dax_control_flow_cleanup(self) -> None:

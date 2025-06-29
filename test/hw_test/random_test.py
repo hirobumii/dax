@@ -63,7 +63,7 @@ class _RandomTestSystem(DaxSystem):
             self._save(self.rnd.randfloat())
 
     @kernel
-    def benchmark(self, iterations: TInt32) -> TTuple([TInt64, TInt32]):  # type: ignore[valid-type]
+    def benchmark(self, iterations: TInt32) -> TTuple([TInt64, TInt32]):
         self.rnd.init(_SEED)
         acc = np.int32(0)
         t_start = self.core.get_rtio_counter_mu()

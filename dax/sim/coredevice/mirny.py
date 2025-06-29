@@ -85,7 +85,7 @@ class Mirny(DaxSimDevice):
     else:  # pragma: no cover
 
         @kernel
-        def write_ext(self, addr, length, data):
+        def write_ext(self, addr, length, data):  # type: ignore[misc]
             raise NotImplementedError
 
 

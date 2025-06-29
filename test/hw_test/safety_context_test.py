@@ -20,7 +20,7 @@ class _ReentrantTestSystem(DaxSystem):
     EXIT_ERROR = True
     RPC = False
 
-    def build(self) -> None:  # type: ignore[override]
+    def build(self) -> None:
         super(_ReentrantTestSystem, self).build()
         self.context = self.SAFETY_CONTEXT_TYPE(self, 'context',
                                                 enter_cb=self.enter, exit_cb=self.exit,
@@ -39,15 +39,15 @@ class _ReentrantTestSystem(DaxSystem):
         self.exit_counter += 1
 
     @portable
-    def get_portable(self) -> TTuple([TInt32, TInt32]):  # type: ignore[valid-type]
+    def get_portable(self) -> TTuple([TInt32, TInt32]):
         return self.enter_counter, self.exit_counter
 
     @kernel
-    def get_kernel(self) -> TTuple([TInt32, TInt32]):  # type: ignore[valid-type]
+    def get_kernel(self) -> TTuple([TInt32, TInt32]):
         return self.get_portable()
 
     @rpc
-    def get_rpc(self) -> TTuple([TInt32, TInt32]):  # type: ignore[valid-type]
+    def get_rpc(self) -> TTuple([TInt32, TInt32]):
         return self.get_portable()
 
 

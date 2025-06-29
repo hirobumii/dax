@@ -29,7 +29,7 @@ _nan = _NaN()
 
 class _MockDetectionModule(DaxModule, DetectionInterface):
 
-    def build(self, state_detection_threshold: int):  # type: ignore[override]
+    def build(self, state_detection_threshold: int):
         self.state_detection_threshold = state_detection_threshold
 
     def init(self) -> None:
@@ -54,7 +54,7 @@ class _TestSystem(DaxSystem):
     CORE_LOG_KEY = None
     DAX_INFLUX_DB_KEY = None
 
-    def build(self, state_detection_threshold=2, default_dataset_key=None) -> None:  # type: ignore[override]
+    def build(self, state_detection_threshold=2, default_dataset_key=None) -> None:
         super(_TestSystem, self).build()
         self.detection = _MockDetectionModule(self, 'detection', state_detection_threshold=state_detection_threshold)
         self.hist_context = HistogramContext(self, 'hist_context', default_dataset_key=default_dataset_key)

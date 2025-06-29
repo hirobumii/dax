@@ -1,6 +1,6 @@
 {
   inputs = {
-    artiqpkgs.url = git+https://github.com/m-labs/artiq?ref=release-7;
+    artiqpkgs.url = git+https://github.com/m-labs/artiq.git?ref=release-8;
     nixpkgs.follows = "artiqpkgs/nixpkgs";
     sipyco.follows = "artiqpkgs/sipyco";
     flake8-artiq = {
@@ -8,7 +8,7 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
     artiq-stubs = {
-      url = git+https://gitlab.com/duke-artiq/artiq-stubs.git?ref=release-7;
+      url = git+https://gitlab.com/duke-artiq/artiq-stubs.git;
       inputs.artiqpkgs.follows = "artiqpkgs";
       inputs.nixpkgs.follows = "nixpkgs";
       inputs.flake8-artiq.follows = "flake8-artiq";
@@ -59,8 +59,8 @@
             ] ++ dax.propagatedBuildInputs))
             # Required for compile/hardware testcases
             pkgs.unixtools.ping
-            pkgs.lld_11
-            pkgs.llvm_11
+            pkgs.lld_14
+            pkgs.llvm_14
           ];
         };
 

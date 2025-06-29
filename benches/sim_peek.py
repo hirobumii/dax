@@ -137,7 +137,7 @@ def run_benchmarks(iterations, events, step, seed, precision):
         t = timeit.default_timer() - t_start
 
         # Report
-        print(f"{t*1e6/iterations:.{precision:d}f} us")
+        print(f"{t * 1e6 / iterations:.{precision: d}f} us")
 
 
 def main():

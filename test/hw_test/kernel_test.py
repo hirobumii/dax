@@ -118,7 +118,7 @@ class _CompilerSupportExperiment(HasEnvironment):
         assert s == s_ref
 
     @rpc
-    def _rpc_get_tuple(self) -> TTuple([TInt32, TInt64, TFloat, TStr]):  # type: ignore[valid-type]
+    def _rpc_get_tuple(self) -> TTuple([TInt32, TInt64, TFloat, TStr]):
         return self.RPC_TUPLE_VALUE
 
     @kernel
@@ -129,7 +129,7 @@ class _CompilerSupportExperiment(HasEnvironment):
             assert rpc_list[i] == self.RPC_LIST_VALUE[i]
 
     @rpc
-    def _rpc_get_list(self) -> TList(TInt32):  # type: ignore[valid-type]
+    def _rpc_get_list(self) -> TList(TInt32):
         return self.RPC_LIST_VALUE
 
     @kernel
@@ -145,7 +145,7 @@ class _CompilerSupportExperiment(HasEnvironment):
             assert rpc_list[i] == self.RPC_LIST_VALUE[i]
 
     @rpc
-    def _rpc_get_tuple_list(self) -> TTuple([TInt32, TInt64, TFloat, TStr, TList(TInt32)]):  # type: ignore[valid-type]
+    def _rpc_get_tuple_list(self) -> TTuple([TInt32, TInt64, TFloat, TStr, TList(TInt32)]):
         return self.RPC_TUPLE_LIST_VALUE
 
     @kernel

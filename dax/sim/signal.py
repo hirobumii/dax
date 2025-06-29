@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 import abc
 import typing
 import operator
@@ -10,6 +12,7 @@ import sortedcontainers
 
 import artiq.language.core
 from artiq.language.units import ns
+from artiq.language.types import TNone
 
 from dax.sim.device import DaxSimDevice
 from dax import __version__ as _dax_version
@@ -48,7 +51,7 @@ _BOOL_VALUES: typing.FrozenSet[_BOOL_T] = _INT_SPECIAL_VALUES | {True, False, 0,
 class _NormalizationError(ValueError):
     """Normalization error type."""
 
-    def __init__(self, signal: 'Signal', value: typing.Any):  # Prevent using postponed evaluation of annotations
+    def __init__(self, signal: Signal, value: typing.Any):
         super(_NormalizationError, self).__init__(
             f'Invalid value "{value}" for signal type {signal.type.__name__}'
             f'{"" if signal.size is None else f" with size {signal.size}"}'
@@ -62,7 +65,7 @@ class Signal(abc.ABC):
     __name: str
     __type: _ST_T
     __size: _SS_T
-    __normalize: typing.Callable[['Signal', typing.Any], _SV_T]  # Prevent using postponed evaluation of annotations
+    __normalize: typing.Callable[[typing.Any], _SV_T]
 
     _SIGNAL_TYPES: typing.ClassVar[typing.FrozenSet[_ST_T]] = frozenset([bool, int, float, str, object])
     """Valid signal types."""
@@ -97,7 +100,7 @@ class Signal(abc.ABC):
             str: self._normalize_str,
             object: self._normalize_object,
         }
-        self.__normalize = normalize_fn[type_]  # type: ignore[assignment]
+        self.__normalize = normalize_fn[type_]
 
     @property
     def scope(self) -> DaxSimDevice:
@@ -163,7 +166,7 @@ class Signal(abc.ABC):
 
     @abc.abstractmethod
     def push(self, value: typing.Any, *,  # pragma: no cover
-             time: typing.Optional[_T_T] = None, offset: _O_T = 0) -> None:
+             time: typing.Optional[_T_T] = None, offset: _O_T = 0) -> TNone:
         """Push an event to this signal (i.e. change the value of this signal at the given time).
 
         Values are automatically normalized before inserted into the signal manager (see :func:`normalize`).
@@ -371,7 +374,7 @@ class ConstantSignal(Signal):
         self._init = None if init is None else self.normalize(init)
 
     def push(self, value: typing.Any, *,
-             time: typing.Optional[_T_T] = None, offset: _O_T = 0) -> None:
+             time: typing.Optional[_T_T] = None, offset: _O_T = 0) -> TNone:
         self.normalize(value)  # Do normalization (for exceptions) before dropping the event
 
     def pull(self, *,
@@ -392,14 +395,14 @@ class NullSignal(ConstantSignal):
     def __init__(self, scope: DaxSimDevice, name: str, type_: _ST_T, size: _SS_T, *,
                  init: typing.Optional[_SV_T], update_horizon_fn: typing.Callable[[_T_T], None]):
         assert callable(update_horizon_fn)
-        self._update_horizon = update_horizon_fn  # type: ignore[misc,assignment]
+        self._update_horizon = update_horizon_fn
         super(NullSignal, self).__init__(scope, name, type_, size, init=init)
         if init is not None:
             self.push(init, time=np.int64(0))
 
     def push(self, value: typing.Any, *,
-             time: typing.Optional[_T_T] = None, offset: _O_T = 0) -> None:
-        self._update_horizon(_get_timestamp(time, offset))  # type: ignore[misc,call-arg]
+             time: typing.Optional[_T_T] = None, offset: _O_T = 0) -> TNone:
+        self._update_horizon(_get_timestamp(time, offset))
         super(NullSignal, self).push(value, time=time, offset=offset)
 
 
@@ -464,7 +467,7 @@ class VcdSignal(ConstantSignal):
         self._vcd = vcd_.register_var(scope.key, name, var_type=self._VCD_TYPE[type_], size=size, init=init)
 
     def push(self, value: typing.Any, *,
-             time: typing.Optional[_T_T] = None, offset: _O_T = 0) -> None:
+             time: typing.Optional[_T_T] = None, offset: _O_T = 0) -> TNone:
         # Add event
         self._events.append((_get_timestamp(time, offset), self, self.normalize(value)))
 
@@ -600,7 +603,7 @@ class PeekSignal(Signal):
             self.push(init, time=np.int64(0))
 
     def push(self, value: typing.Any, *,
-             time: typing.Optional[_T_T] = None, offset: _O_T = 0) -> None:
+             time: typing.Optional[_T_T] = None, offset: _O_T = 0) -> TNone:
         # Normalize value and add value to the event buffer
         # An existing value at the same timestamp will be overwritten, just as the ARTIQ RTIO system does
         self._events[_get_timestamp(time, offset)] = self.normalize(value)

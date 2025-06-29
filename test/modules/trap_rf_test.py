@@ -16,7 +16,7 @@ class _TestSystem(DaxSystem):
     CORE_LOG_KEY = None
     DAX_INFLUX_DB_KEY = None
 
-    def build(self, **kwargs) -> None:  # type: ignore[override]
+    def build(self, **kwargs) -> None:
         super(_TestSystem, self).build()
         CpldInitModule(self, 'cpld')  # Also add a CPLD init module
         self.trap_rf = TrapRfModule(self, 'trap_rf', key='urukul0_ch0', **kwargs)

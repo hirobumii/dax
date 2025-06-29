@@ -11,7 +11,7 @@ class _TestSystem(DaxSystem):
     CORE_LOG_KEY = None
     DAX_INFLUX_DB_KEY = None
 
-    def build(self, **kwargs) -> None:  # type: ignore[override]
+    def build(self, **kwargs) -> None:
         super(_TestSystem, self).build()
         self.led = LedModule(self, 'led', 'led_0', **kwargs)
 

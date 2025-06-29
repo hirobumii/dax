@@ -490,9 +490,9 @@ class DaxScan(dax.base.control_flow.DaxControlFlow, abc.ABC):
         # Add argument
         num_iterations = self.get_argument(
             name,
-            NumberValue(default, step=1, min=1, ndecimals=0),
+            NumberValue(default, **dax.util.artiq_version.number_value_kwargs(step=1, min=1, ndecimals=0)),
             group=group,
-            tooltip=tooltip
+            tooltip=tooltip,
         )
 
         # Add iterator to the list of scannables

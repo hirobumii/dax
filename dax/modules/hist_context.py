@@ -99,7 +99,7 @@ class HistogramContext(DaxModule, DataContextInterface):
     _default_state_detection_threshold: int
     _state_detection_threshold: int
 
-    def build(self, *,  # type: ignore[override]
+    def build(self, *,
               default_dataset_key: typing.Optional[str] = None,
               plot_base_key: str = 'dax',
               plot_group_base_key: typing.Optional[str] = None) -> None:
@@ -179,7 +179,7 @@ class HistogramContext(DaxModule, DataContextInterface):
 
     def post_init(self) -> None:
         # Obtain the state detection threshold
-        detection = self.registry.find_interface(StateDetectionThresholdInterface)  # type: ignore[misc]
+        detection = self.registry.find_interface(StateDetectionThresholdInterface)  # type: ignore[type-abstract]
         self._default_state_detection_threshold = detection.get_state_detection_threshold()
         self._state_detection_threshold = self._default_state_detection_threshold
         self.update_kernel_invariants('_default_state_detection_threshold', '_state_detection_threshold')
@@ -918,7 +918,8 @@ class HistogramAnalyzer:
             if state_detection_threshold is None:
                 try:
                     # Obtain the state detection threshold
-                    detection = source.registry.find_interface(StateDetectionThresholdInterface)  # type: ignore[misc]
+                    detection = source.registry.find_interface(
+                        StateDetectionThresholdInterface)  # type: ignore[type-abstract]
                     self.state_detection_threshold = detection.get_state_detection_threshold()
                 except LookupError:
                     # Fallback on no state detection threshold
@@ -1367,7 +1368,7 @@ class HistogramAnalyzer:
 
         if fig_size is None:
             # Make the default width of the figure wider
-            fig_w, fig_h = plt.rcParams.get('figure.figsize')
+            fig_w, fig_h = plt.rcParams.get('figure.figsize', (6.4, 4.8))  # Fallback on known matplotlib defaults
             fig_size = (fig_w * 2, fig_h)
 
         # Get the histograms associated with the given key
@@ -1395,8 +1396,10 @@ class HistogramAnalyzer:
                        width=bar_width, align='edge', label=label, **kwargs)
 
             # Formatting
-            ax.set_xlabel(x_label)
-            ax.set_ylabel(y_label)
+            if x_label is not None:
+                ax.set_xlabel(x_label)
+            if y_label is not None:
+                ax.set_ylabel(y_label)
             ax.xaxis.set_major_locator(matplotlib.ticker.MaxNLocator(integer=True))  # Only integer ticks
             ax.legend(loc=legend_loc)
             if title is not None:
@@ -1504,8 +1507,10 @@ class HistogramAnalyzer:
             ax.plot(x_values, y, label=label, **kwargs)
 
         # Plot formatting
-        ax.set_xlabel(x_label)
-        ax.set_ylabel(y_label)
+        if x_label is not None:
+            ax.set_xlabel(x_label)
+        if y_label is not None:
+            ax.set_ylabel(y_label)
         ax.ticklabel_format(axis='x', scilimits=(0, 1), useOffset=use_offset)
         ax.tick_params(axis='x', labelrotation=x_label_rotation)
         ax.legend(loc=legend_loc)
@@ -1615,8 +1620,10 @@ class HistogramAnalyzer:
             ax.errorbar(x_values, y, yerr=stdev, label=label, **kwargs)
 
         # Plot formatting
-        ax.set_xlabel(x_label)
-        ax.set_ylabel(y_label)
+        if x_label is not None:
+            ax.set_xlabel(x_label)
+        if y_label is not None:
+            ax.set_ylabel(y_label)
         ax.ticklabel_format(axis='x', scilimits=(0, 1), useOffset=use_offset)
         ax.tick_params(axis='x', labelrotation=x_label_rotation)
         ax.legend(loc=legend_loc)
@@ -1735,8 +1742,10 @@ class HistogramAnalyzer:
             ax.plot(x_values, y, label=label, **kwargs)
 
         # Plot formatting
-        ax.set_xlabel(x_label)
-        ax.set_ylabel(y_label)
+        if x_label is not None:
+            ax.set_xlabel(x_label)
+        if y_label is not None:
+            ax.set_ylabel(y_label)
         ax.ticklabel_format(axis='x', scilimits=(0, 1), useOffset=use_offset)
         ax.tick_params(axis='x', labelrotation=x_label_rotation)
         ax.legend(loc=legend_loc)
@@ -1830,8 +1839,10 @@ class HistogramAnalyzer:
         ax.plot(x_values, state_probabilities, **kwargs)
 
         # Plot formatting
-        ax.set_xlabel(x_label)
-        ax.set_ylabel(y_label)
+        if x_label is not None:
+            ax.set_xlabel(x_label)
+        if y_label is not None:
+            ax.set_ylabel(y_label)
         ax.ticklabel_format(axis='x', scilimits=(0, 1), useOffset=use_offset)
         ax.tick_params(axis='x', labelrotation=x_label_rotation)
         if title is not None:

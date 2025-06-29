@@ -71,7 +71,7 @@ class TrapRfAsfModule(DaxModule):
     _ramp_compression: bool
     _max_amp: float
 
-    def build(self, *, key: str,  # type: ignore[override]
+    def build(self, *, key: str,
               factory_freq: float,
               factory_ramp_slope: float) -> None:
         """Build the trap RF module.
@@ -272,7 +272,7 @@ class TrapRfAsfModule(DaxModule):
         self.ramp(self._MIN_AMP, enabled=False)
 
     @host_only
-    def safety_ramp_down(self):
+    def safety_ramp_down(self) -> None:
         """Ramp down trap RF based on last cached amplitude, **should only be used in case of problems**.
 
         This function has limited checks and configuration to allow ramping down in a wide set of scenarios.

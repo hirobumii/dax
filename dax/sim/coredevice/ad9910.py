@@ -4,7 +4,6 @@
 
 import dataclasses
 import typing
-import warnings
 
 from numpy import int32, int64
 
@@ -101,6 +100,9 @@ class SyncDataEeprom:
 class AD9910(DaxSimDevice):
 
     cpld: CPLD
+    ftw_per_hz: float
+    sysclk_per_mu: int
+    sysclk: float
     _profile: int
     _reg: _AD9910Registers
 
@@ -141,7 +143,7 @@ class AD9910(DaxSimDevice):
         else:
             sysclk = clk
         assert sysclk <= 1e9
-        self.ftw_per_hz: float = (1 << 32) / sysclk
+        self.ftw_per_hz = (1 << 32) / sysclk
         self.sysclk_per_mu = int(round(float(sysclk * self.core.ref_period)))
         self.sysclk = sysclk
 
@@ -312,7 +314,7 @@ class AD9910(DaxSimDevice):
 
     elif ARTIQ_MAJOR_VERSION == 6:  # pragma: no cover
         @kernel
-        def set_cfr1(self,
+        def set_cfr1(self,  # type: ignore[misc]
                      power_down: TInt32 = 0b0000,
                      phase_autoclear: TInt32 = 0,
                      drg_load_lrr: TInt32 = 0, drg_autoclear: TInt32 = 0,
@@ -336,7 +338,7 @@ class AD9910(DaxSimDevice):
     else:  # pragma: no cover
         # ARTIQ 5
         @kernel
-        def set_cfr1(self,
+        def set_cfr1(self,  # type: ignore[misc]
                      power_down=0b0000,
                      phase_autoclear=0,
                      drg_load_lrr=0, drg_autoclear=0,
@@ -446,10 +448,8 @@ class AD9910(DaxSimDevice):
                 # Also no need to use IO_UPDATE time as this
                 # is equivalent to an output pipeline latency.
                 dt = int32(now_mu()) - int32(ref_time_mu)
-                # Suppress numpy warning about overflowing int32
-                with warnings.catch_warnings():
-                    warnings.simplefilter('ignore', category=RuntimeWarning)
-                    pow_ += dt * ftw * self.sysclk_per_mu >> 16
+                # Suppress numpy int32 overflow error by using intermediate larger type
+                pow_ = int32(int64(pow_) + (int64(dt) * ftw * self.sysclk_per_mu >> 16))
         if ram_destination == -1:
             # Convert values to SI units
             frequency = self.ftw_to_frequency(int32(ftw))
@@ -487,7 +487,7 @@ class AD9910(DaxSimDevice):
 
     else:  # pragma: no cover
         @kernel
-        def set_mu(self, ftw: TInt32, pow_: TInt32 = 0, asf: TInt32 = 0x3fff,
+        def set_mu(self, ftw: TInt32, pow_: TInt32 = 0, asf: TInt32 = 0x3fff,  # type: ignore[misc]
                    phase_mode: TInt32 = _PHASE_MODE_DEFAULT,
                    ref_time_mu: TInt64 = int64(-1), profile: TInt32 = DEFAULT_PROFILE) -> TInt32:
             return self._set_mu(ftw=ftw, pow_=pow_, asf=asf,
@@ -593,7 +593,7 @@ class AD9910(DaxSimDevice):
 
     else:  # pragma: no cover
         @kernel
-        def set(self, frequency: TFloat, phase: TFloat = 0.0,
+        def set(self, frequency: TFloat, phase: TFloat = 0.0,  # type: ignore[misc]
                 amplitude: TFloat = 1.0, phase_mode: TInt32 = _PHASE_MODE_DEFAULT,
                 ref_time_mu: TInt64 = int64(-1), profile: TInt32 = DEFAULT_PROFILE) -> TFloat:
             return self.pow_to_turns(self.set_mu(
@@ -623,7 +623,7 @@ class AD9910(DaxSimDevice):
 
     else:  # pragma: no cover
         @kernel
-        def set_sync(self, in_delay: TInt32, window: TInt32):
+        def set_sync(self, in_delay: TInt32, window: TInt32):  # type: ignore[misc]
             pass
 
     @kernel

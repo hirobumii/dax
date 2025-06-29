@@ -2,6 +2,8 @@
 # mypy: disallow_incomplete_defs = False
 # mypy: check_untyped_defs = False
 
+from __future__ import annotations
+
 from typing import List
 from numpy import int32, int64
 
@@ -18,6 +20,8 @@ from dax.sim.signal import get_signal_manager
 
 class Phaser(DaxSimDevice):
 
+    channel: List[PhaserChannel]
+
     # noinspection PyUnusedLocal
     def __init__(self, dmgr, channel_base, miso_delay=1, tune_fifo_offset=True,
                  clk_sel=0, sync_dly=0, dac=None, trf0=None, trf1=None, *, is_baseband=True, **kwargs):
@@ -33,14 +37,14 @@ class Phaser(DaxSimDevice):
         self.miso_delay = miso_delay
         assert self.core.ref_period == 1 * ns
         self.t_frame = 10 * 8 * 4
-        if ARTIQ_MAJOR_VERSION >= 7:  # pragma: nocover
+        if ARTIQ_MAJOR_VERSION >= 7:
             self.frame_tstamp = int64(0)
         self.clk_sel = clk_sel
         self.tune_fifo_offset = tune_fifo_offset
         self.sync_dly = sync_dly
         self.dac_mmap = DAC34H84(dac).get_mmap()
         self.is_baseband = is_baseband
-        self.channel: List[PhaserChannel] = [
+        self.channel = [
             PhaserChannel(self, ch, trf)
             for ch, trf in enumerate([trf0, trf1])
         ]
@@ -92,7 +96,7 @@ class Phaser(DaxSimDevice):
         #     raise ValueError("large number of frame CRC errors")
         delay(.1 * ms)  # slack
 
-        if ARTIQ_MAJOR_VERSION >= 7:  # pragma: nocover
+        if ARTIQ_MAJOR_VERSION >= 7:
             # determine the origin for frame-aligned timestamps
             self.measure_frame_timestamp()
             if self.frame_tstamp < 0:
@@ -137,7 +141,7 @@ class Phaser(DaxSimDevice):
             self._dac_write_delay()
             delay(40 * us)
 
-        if ARTIQ_MAJOR_VERSION >= 7:  # pragma: nocover
+        if ARTIQ_MAJOR_VERSION >= 7:
             self.dac_sync()
             delay(40 * us)
 
@@ -195,13 +199,13 @@ class Phaser(DaxSimDevice):
         # self.dac_write(self.dac_mmap[2] >> 16, self.dac_mmap[2] | (1 << 4))
         self._dac_write_delay()
         delay(40 * us)
-        if ARTIQ_MAJOR_VERSION >= 7:  # pragma: nocover
+        if ARTIQ_MAJOR_VERSION >= 7:
             self.dac_sync()
             delay(100 * us)
         # self.dac_write(self.dac_mmap[2] >> 16, self.dac_mmap[2])
         self._dac_write_delay()
         delay(40 * us)
-        if ARTIQ_MAJOR_VERSION >= 7:  # pragma: nocover
+        if ARTIQ_MAJOR_VERSION >= 7:
             self.dac_sync()
             delay(100 * us)
 
@@ -334,7 +338,7 @@ class Phaser(DaxSimDevice):
     def get_crc_err(self):
         raise NotImplementedError
 
-    if ARTIQ_MAJOR_VERSION >= 7:  # pragma: nocover
+    if ARTIQ_MAJOR_VERSION >= 7:
         @kernel
         def measure_frame_timestamp(self):
             # todo: basically assumes zero latency, not sure if that's okay.
@@ -399,7 +403,7 @@ class Phaser(DaxSimDevice):
         self._dac_read_delay()  # type: ignore
         return int32(30)  # 30 degrees C seems reasonable?
 
-    if ARTIQ_MAJOR_VERSION >= 7:  # pragma: nocover
+    if ARTIQ_MAJOR_VERSION >= 7:
         @kernel
         def dac_sync(self):
             # just mimic the delay
@@ -433,6 +437,26 @@ class Phaser(DaxSimDevice):
     @kernel
     def dac_tune_fifo_offset(self):
         raise NotImplementedError
+
+    if ARTIQ_MAJOR_VERSION >= 8:
+        from artiq.coredevice.phaser import PHASER_GW_BASE, PHASER_GW_MIQRO
+
+        # noinspection PyUnusedLocal
+        @staticmethod
+        def get_rtio_channels(channel_base, gw_rev=PHASER_GW_BASE, **kwargs):
+            if gw_rev == PHASER_GW_MIQRO:
+                return [(channel_base, "base"), (channel_base + 1, "ch0"), (channel_base + 2, "ch1")]
+            elif gw_rev == PHASER_GW_BASE:
+                return [(channel_base, "base"),
+                        (channel_base + 1, "ch0 frequency"),
+                        (channel_base + 2, "ch0 phase amplitude"),
+                        (channel_base + 3, "ch1 frequency"),
+                        (channel_base + 4, "ch1 phase amplitude")]
+            raise ValueError("invalid gw_rev `{}`".format(gw_rev))
+
+        @kernel
+        def write16(self, addr, data):
+            raise NotImplementedError
 
 
 class PhaserChannel:
@@ -567,7 +591,7 @@ class PhaserChannel:
     def trf_read(self, addr, cnt_mux_sel=0) -> TInt32:
         raise NotImplementedError
 
-    if ARTIQ_MAJOR_VERSION >= 7:  # pragma: nocover
+    if ARTIQ_MAJOR_VERSION >= 7:
         @kernel
         def cal_trf_vco(self):
             raise NotImplementedError

@@ -50,7 +50,7 @@ class CoolContext(DaxModule):
     _stdev_count_plot_key: str
     _plot_group: str
 
-    def build(self, *,  # type: ignore[override]
+    def build(self, *,
               plot_base_key: str = 'dax',
               plot_group_base_key: typing.Optional[str] = None
               ) -> None:
@@ -322,7 +322,7 @@ class CoolContextCounter(CoolContext):
         # Call super
         super().post_init()
         # Allocate memory for counts
-        detection = self.registry.find_interface(PmtArrayInterface)  # type: ignore[misc]
+        detection = self.registry.find_interface(PmtArrayInterface)  # type: ignore[type-abstract]
         self._counter = [0] * len(detection.get_pmt_array())
 
     @rpc(flags={'async'})

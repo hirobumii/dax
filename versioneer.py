@@ -17,7 +17,7 @@ def write_to_version_file(filename, version):
 
 
 def get_version():
-    return os.getenv("VERSIONEER_OVERRIDE", default="7.0.dev0")
+    return os.getenv("VERSIONEER_OVERRIDE", default="8.0.dev0")
 
 
 def get_cmdclass():

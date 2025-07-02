@@ -48,7 +48,7 @@ buildPythonPackage rec {
   checkInputs = [ pytestCheckHook ];
 
   condaDependencies = [
-    "python>=3.7"
+    "python>=3.8"
     "numpy<2"
     "scipy"
     "pyvcd"

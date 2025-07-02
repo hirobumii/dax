@@ -114,7 +114,7 @@ class AD9912(DaxSimDevice):
             self._set_mu(ftw, pow_=pow)
     else:
         @kernel
-        def set_mu(self, ftw: TInt64, pow_: TInt32):
+        def set_mu(self, ftw: TInt64, pow_: TInt32):  # type: ignore[misc]
             self._set_mu(ftw, pow_=pow_)
 
     @portable(flags={"fast-math"})

@@ -108,11 +108,13 @@ class DaxProgramTestCase(unittest.TestCase):
         test.helpers.test_system_kernel_invariants(self, system)
         test.helpers.test_kernel_invariants(self, program)
 
-        # Return program for other tests
-        return program
-
     def test_run(self):
-        program = self.test_isolated_link()
+        # Create isolated managers
+        isolated = dax.util.artiq.isolate_managers(self.managers)
+        # Create system
+        system = _TestSystem(self.managers)
+        # Dynamically link system to the program in an isolated fashion
+        program = _TestProgram(isolated, core=system.core, operation=system, data_context=system)
         # Run the program
         self.assertFalse(program.did_prepare)
         program.prepare()

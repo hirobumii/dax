@@ -283,14 +283,12 @@ def size(a: typing.Any, axis: typing.Optional[int] = ...) -> int:
     ...
 
 
-def log2(x: __E_T, out: typing.Optional[ndarray[__E_T]] = ..., *, where: __E_T = ..., **kwargs: typing.Any) -> __E_T:
-    # Left out positional-only parameters `/` for compatibility with Python<3.8
+def log2(x: __E_T, /, out: typing.Optional[ndarray[__E_T]] = ..., *, where: __E_T = ..., **kwargs: typing.Any) -> __E_T:
     ...
 
 
-def power(x1: __E_T, x2: __E_T, out: typing.Optional[ndarray[__E_T]] = ..., *, where: __E_T = ...,
+def power(x1: __E_T, x2: __E_T, /, out: typing.Optional[ndarray[__E_T]] = ..., *, where: __E_T = ...,
           **kwargs: typing.Any) -> __E_T:
-    # Left out positional-only parameters `/` for compatibility with Python<3.8
     ...
 
 
@@ -300,19 +298,16 @@ def vectorize(pyfunc: typing.Callable[..., typing.Any], otypes: typing.Optional[
     ...
 
 
-def floor(x, out: typing.Optional[ndarray[__E_T]] = ..., *, where: typing.Union[bool, __E_T] = ..., casting: str = ...,
+def floor(x, /, out: typing.Optional[ndarray[__E_T]] = ..., *, where: typing.Union[bool, __E_T] = ..., casting: str = ...,
           order: str = ..., dtype: typing.Optional[type] = ..., subok: typing.Any = ...) -> __E_T:
-    # Left out positional-only parameters `/` for compatibility with Python<3.8
     ...
 
 
-def ceil(x, out: typing.Optional[ndarray[__E_T]] = ..., *, where: typing.Union[bool, __E_T] = ..., casting: str = ...,
+def ceil(x, /, out: typing.Optional[ndarray[__E_T]] = ..., *, where: typing.Union[bool, __E_T] = ..., casting: str = ...,
          order: str = ..., dtype: typing.Optional[type] = ..., subok: typing.Any = ...) -> __E_T:
-    # Left out positional-only parameters `/` for compatibility with Python<3.8
     ...
 
 
-def isnan(x, out: typing.Optional[ndarray[__E_T]] = ..., *, where: typing.Union[bool, __E_T] = ..., casting: str = ...,
+def isnan(x, /, out: typing.Optional[ndarray[__E_T]] = ..., *, where: typing.Union[bool, __E_T] = ..., casting: str = ...,
           order: str = ..., dtype: typing.Optional[type] = ..., subok: typing.Any = ...) -> __E_T:
-    # Left out positional-only parameters `/` for compatibility with Python<3.8
     ...

@@ -100,7 +100,8 @@ class UrukulPeekTestCase(dax.sim.test_case.PeekTestCase):
             a = np.int32(self.rng.randrange(2 ** 8))
             c = self.rng.randrange(4)
             self.env.dut.set_att_mu(c, a)
-            att_reg &= ~(0xFF << (c * 8))
+            # Suppress numpy int32 overflow error by using intermediate larger type
+            att_reg &= ~np.int32(np.uint32(0xFF) << (c * 8))
             att_reg |= a << (c * 8)
             self.assertEqual(np.int32(att_reg), self.env.dut.att_reg)
             self.assertEqual(self.env.dut.get_att_mu(), self.env.dut.att_reg)
@@ -113,7 +114,8 @@ class UrukulPeekTestCase(dax.sim.test_case.PeekTestCase):
             a_mu = dax.sim.coredevice.urukul._att_to_mu(a)
             c = self.rng.randrange(4)
             self.env.dut.set_att(c, a)
-            att_reg &= ~(0xFF << (c * 8))
+            # Suppress numpy int32 overflow error by using intermediate larger type
+            att_reg &= ~np.int32(np.uint32(0xFF) << (c * 8))
             att_reg |= a_mu << (c * 8)
             self.assertEqual(np.int32(att_reg), self.env.dut.att_reg)
             self.assertEqual(self.env.dut.get_att_mu(), self.env.dut.att_reg)

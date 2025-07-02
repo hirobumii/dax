@@ -13,7 +13,9 @@ from dax.sim.signal import set_signal_manager, NullSignalManager
 from dax.sim.ddb import enable_dax_sim
 from dax.util.artiq import get_managers
 
+from dax.util.artiq_version import ARTIQ_MAJOR_VERSION
 import test.sim.coredevice._compile_testcase as compile_testcase
+from test.environment import NIX_ENV
 
 
 class _BaseTestCase(unittest.TestCase):
@@ -108,8 +110,12 @@ class CoreTestCase(_BaseTestCase):
 
         with unittest.mock.patch.object(self, 'core', core, create=True):
             if compile_flag:
+                if ARTIQ_MAJOR_VERSION >= 8:
+                    compile_return_val = (None, [], None, None, None)
+                else:
+                    compile_return_val = (None, [], None, None)
                 with unittest.mock.patch.object(core._compiler, 'compile', autospec=True,
-                                                return_value=(None, [], None, None)) as mock_method:
+                                                return_value=compile_return_val) as mock_method:
                     # Call kernel function
                     self._kernel_fn()
                     # Verify if compile function was called exactly once
@@ -192,6 +198,14 @@ class CoreCompileTestCase(CoreTestCase):
             'sim_args': {'compile': True},
         },
     }
+
+    @unittest.skipUnless(NIX_ENV, 'Not in a Nix environment')
+    def test_level(self):
+        super().test_level()
+
+    @unittest.skipUnless(NIX_ENV, 'Not in a Nix environment')
+    def test_compile(self):
+        super().test_compile()
 
 
 class CoreCoredeviceCompileTestCase(compile_testcase.CoredeviceCompileTestCase):

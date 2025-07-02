@@ -10,6 +10,7 @@ from artiq.language.units import *
 
 from dax.sim.device import DaxSimDevice
 from dax.sim.signal import get_signal_manager, Signal
+from dax.util.artiq_version import ARTIQ_MAJOR_VERSION
 
 
 @dataclasses.dataclass(frozen=True)
@@ -162,11 +163,19 @@ class CoreDMA(DaxSimDevice):
         assert isinstance(epoch, int)
         self.recorder.epoch = epoch
 
-    @kernel
-    def record(self, name):  # type: (str) -> DMARecordContextManager
-        self.epoch += 1
-        self.recorder.name = name
-        return self.recorder
+    if ARTIQ_MAJOR_VERSION >= 8:
+        # noinspection PyUnusedLocal
+        @kernel
+        def record(self, name, enable_ddma=False):  # type: (str, bool) -> DMARecordContextManager
+            self.epoch += 1
+            self.recorder.name = name
+            return self.recorder
+    else:
+        @kernel
+        def record(self, name):  # type: ignore[misc,no-untyped-def]
+            self.epoch += 1
+            self.recorder.name = name
+            return self.recorder
 
     @kernel
     def erase(self, name: TStr) -> TNone:

@@ -338,8 +338,12 @@ def _update_module(key: str, value: typing.Dict[str, typing.Any], *, config: _Co
         try:
             # Check if the module exists by importing it
             m = importlib.import_module(module)
-        except ImportError:
+        except ModuleNotFoundError:
             # Module was not found, continue to next package
+            continue
+        except ImportError as e:
+            # Other import-related errors
+            _logger.warning(f'Import error for module "{module}: {e}"')
             continue
         else:
             # Get the class of the device

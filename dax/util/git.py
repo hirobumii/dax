@@ -31,9 +31,13 @@ def _load() -> typing.Optional[RepositoryInfo]:
             # Obtain the repository object
             path = pathlib.Path(discovered_path).resolve()  # Use pathlib to normalize path
             repo = pygit2.Repository(path)
-            commit = '' if repo.is_empty else str(repo.head.target)  # Same as repo.head.target.hex, but more compatible
+            commit = '' if repo.is_empty else str(repo.head.target)
             # Check if the repository is dirty
-            dirty = any(s not in {pygit2.GIT_STATUS_CURRENT, pygit2.GIT_STATUS_IGNORED} for s in repo.status().values())
+            try:  # Passes for pygit2 >= 1.14.0
+                clean_status = {pygit2.enums.FileStatus.CURRENT, pygit2.enums.FileStatus.IGNORED}
+            except AttributeError:  # pragma: no cover
+                clean_status = {pygit2.GIT_STATUS_CURRENT, pygit2.GIT_STATUS_IGNORED}  # type: ignore[attr-defined]
+            dirty = any(s not in clean_status for s in repo.status().values())
             # Return results
             return RepositoryInfo(str(path.parent.absolute()), commit, dirty)
     except pygit2.GitError:

@@ -31,8 +31,7 @@ class RtioBenchmarkModule(DaxModule):
     _init_kernel: bool
     ttl_out: typing.Union[artiq.coredevice.ttl.TTLOut, artiq.coredevice.ttl.TTLInOut]
 
-    def build(self, *,  # type: ignore[override]
-              ttl_out: str, dma: bool = False, max_burst: int = 10000, init_kernel: bool = True) -> None:
+    def build(self, *, ttl_out: str, dma: bool = False, max_burst: int = 10000, init_kernel: bool = True) -> None:
         """Build the RTIO benchmark module.
 
         :param ttl_out: Key of the TTLInOut device to use
@@ -75,12 +74,12 @@ class RtioBenchmarkModule(DaxModule):
 
         if self._dma_enabled:
             # Assign DMA burst as default burst
-            self.burst = self.burst_dma  # type: ignore[assignment]
+            self.burst = self.burst_dma  # type: ignore[method-assign]
         else:
             # Assign slow burst as default burst
-            self.burst = self.burst_slow  # type: ignore[assignment]
+            self.burst = self.burst_slow  # type: ignore[method-assign]
             # Disable DMA recording during initialization
-            self._record_dma_burst = self._nop  # type: ignore[assignment]
+            self._record_dma_burst = self._nop  # type: ignore[method-assign]
 
         if self.hasattr(self.EVENT_BURST_KEY):
             # Limit event burst size

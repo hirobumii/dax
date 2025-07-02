@@ -42,13 +42,13 @@ class _MockServo1(DaxServo, _MockSystem):
     def host_setup(self) -> None:
         self.counter['host_setup'] += 1
 
-    def device_setup(self):  # type: () -> None
+    def device_setup(self):
         self.counter['device_setup'] += 1
 
     def run_point(self, point, index):
         self.counter['run_point'] += 1
 
-    def device_cleanup(self):  # type: () -> None
+    def device_cleanup(self):
         self.counter['device_cleanup'] += 1
 
     def host_cleanup(self) -> None:

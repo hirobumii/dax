@@ -5,9 +5,9 @@ import math
 import typing
 import pathlib
 import numpy as np
-import warnings
 
 from dax.experiment import *
+from dax.util.artiq_version import ARTIQ_MAJOR_VERSION
 from trap_dac_utils.reader import BaseReader
 from trap_dac_utils.schemas import LINEAR_COMBO, SMART_DMA
 from trap_dac_utils.types import LABEL_FIELD, LINE_T, SpecialCharacter, SOLUTION_T, MAP_T, CONFIG_T
@@ -59,24 +59,47 @@ class _SolutionAttrs:
 
     def line_delay(self) -> float:
         ld = self._attrs.get('line_delay')
-        if ld is None or not isinstance(ld, float):
+        if isinstance(ld, float):
+            return ld
+        else:
             raise ValueError("Line delay must be set to a float")
-        return ld
 
     def reverse(self) -> bool:
-        return self._attrs.get('reverse', False)
+        reverse = self._attrs.get('reverse', False)
+        if isinstance(reverse, bool):
+            return reverse
+        else:
+            raise ValueError("Reverse must be set to a bool")
 
     def multiplier(self) -> float:
-        return self._attrs.get('multiplier', 1.0)
+        return float(self._attrs.get('multiplier', 1.0))
 
     def name(self) -> str:
         name = self._attrs.get('name')
-        if name is None or not isinstance(name, str):
+        if isinstance(name, str):
+            return name
+        else:
             raise ValueError("Name must be set to a str")
-        return str(name)
 
 
 _SMART_DMA_CONFIG_T = typing.Dict[str, _SolutionAttrs]
+
+if typing.TYPE_CHECKING:  # pragma: no cover
+    # Type checking guard required because ARTIQ_MAJOR_VERSION cannot be resolved during type checking
+    _DMA_HANDLE_H_T = typing.Tuple[typing.Any, ...]
+    _DMA_HANDLE_K_T = _DMA_HANDLE_H_T
+    _PLACEHOLDER_HANDLE: _DMA_HANDLE_H_T = tuple()
+else:
+    if ARTIQ_MAJOR_VERSION >= 8:
+        # Handle type for host (Python) code
+        _DMA_HANDLE_H_T = typing.Tuple[np.int32, np.int64, np.int32, bool]
+        # Handle type for kernels
+        _DMA_HANDLE_K_T = TTuple([TInt32, TInt64, TInt32, TBool])
+        _PLACEHOLDER_HANDLE: _DMA_HANDLE_H_T = (np.int32(-1), np.int64(-1), np.int32(-1), False)
+    else:  # pragma: no cover
+        _DMA_HANDLE_H_T = typing.Tuple[np.int32, np.int64, np.int32]
+        _DMA_HANDLE_K_T = TTuple([TInt32, TInt64, TInt32])
+        _PLACEHOLDER_HANDLE: _DMA_HANDLE_H_T = (np.int32(-1), np.int64(-1), np.int32(-1))
 
 
 class SmartDma(DaxModule):
@@ -92,8 +115,8 @@ class SmartDma(DaxModule):
 
     _incoming_dma_dict: typing.Dict[str, typing.Any]
     _keys: typing.List[str]
-    _handles: typing.List[typing.Tuple[np.int32, np.int64, np.int32]]
-    _handle_map: typing.Dict[str, typing.Tuple[np.int32, np.int64, np.int32]]
+    _handles: typing.List[_DMA_HANDLE_H_T]
+    _handle_map: typing.Dict[str, _DMA_HANDLE_H_T]
 
     _names: typing.Sequence[str]
     _dma_keys: typing.Sequence[str]
@@ -106,8 +129,10 @@ class SmartDma(DaxModule):
 
     _post_init_kernel: bool
 
-    def build(self,  # type: ignore[override]
-              *, trap_dc: TrapDcModule, config: CONFIG_T,
+    def build(self,
+              *,
+              trap_dc: TrapDcModule,
+              config: CONFIG_T,
               post_init_kernel: bool = True) -> None:
         """Constructor of zotino linear combination module
 
@@ -130,7 +155,7 @@ class SmartDma(DaxModule):
         self._record_names = []
         # Pre-calculated array sizing with placeholders
         self._keys = [""] * len(self._names)
-        self._handles = [(np.int32(-1), np.int64(-1), np.int32(-1))] * len(self._keys)
+        self._handles = [_PLACEHOLDER_HANDLE] * len(self._keys)
         self._powercycle = self.get_system_key("powercycle")
         self.update_kernel_invariants('_powercycle')
 
@@ -244,8 +269,8 @@ class SmartDma(DaxModule):
         self._incoming_dma_dict = {}
 
     @kernel
-    def get_dma_handle(self,
-                       key: TStr) -> TTuple([TInt32, TInt64, TInt32]):  # type: ignore[valid-type]
+    def get_dma_handle(self,  # noqa: ATQ302
+                       key: TStr) -> _DMA_HANDLE_K_T:
         """Get the DMA handle associated with the name of the recording
 
         :param key: Unique key of the recording
@@ -257,7 +282,7 @@ class SmartDma(DaxModule):
         return self._trap_dc.get_dma_handle(key)
 
     @host_only
-    def get_dma_handle_host(self, key: str) -> typing.Tuple[np.int32, np.int64, np.int32]:
+    def get_dma_handle_host(self, key: str) -> _DMA_HANDLE_H_T:
         """A method to return the handles retrieved during post init
 
         :param key: Unique key of the recording
@@ -457,7 +482,7 @@ class TrapDcModule(DaxModule):
     _smart_dmas: typing.List[SmartDma]
     _init_kernel: bool
 
-    def build(self,  # type: ignore[override]
+    def build(self,
               *,
               key: str,
               solution_path: str,
@@ -805,8 +830,8 @@ class TrapDcModule(DaxModule):
         self.core_dma.erase(name)  # Does not raise if the name does not exist
 
     @kernel
-    def get_dma_handle(self,
-                       key: TStr) -> TTuple([TInt32, TInt64, TInt32]):  # type: ignore[valid-type]
+    def get_dma_handle(self,  # noqa: ATQ302
+                       key: TStr) -> _DMA_HANDLE_K_T:
         """Get the DMA handle associated with the name of the recording
 
         :param key: Unique key of the recording
@@ -814,7 +839,7 @@ class TrapDcModule(DaxModule):
         :return: Handle used to playback the DMA Recording
         """
 
-        return self.core_dma.get_handle(key)
+        return self.core_dma.get_handle(key)  # type: ignore[no-any-return]
 
     @kernel
     def shuttle_dma(self, key: TStr):
@@ -825,7 +850,7 @@ class TrapDcModule(DaxModule):
         self.core_dma.playback(key)
 
     @kernel
-    def shuttle_dma_handle(self, handle: TTuple([TInt32, TInt64, TInt32])):  # type: ignore[valid-type]
+    def shuttle_dma_handle(self, handle: _DMA_HANDLE_K_T):  # noqa: ATQ301
         """Play back a DMA recording specified by the handle
 
         :param handle: The handle of the DMA recording to directly play back
@@ -1288,14 +1313,15 @@ class ZotinoReader(BaseReader[_ZOTINO_SOLUTION_T]):
         """
         self._check_init("line_to_mu")
         vs, chs = line
-        # Suppress numpy warning about overflowing int32 conversion.
-        # See https://gitlab.com/duke-artiq/dax/-/issues/141#note_1416544123
-        with warnings.catch_warnings():
-            warnings.simplefilter('ignore', category=DeprecationWarning)
-            return [np.int32(artiq.coredevice.ad53xx.ad53xx_cmd_write_ch(ch,
-                                                                         self._voltage_to_mu(v),
-                                                                         artiq.coredevice.ad53xx.AD53XX_CMD_DATA) << 8)
-                    for v, ch in zip(vs, chs)]
+        # Suppress numpy int32 overflow error by using intermediate larger type
+        return [
+            np.int32(np.uint32(artiq.coredevice.ad53xx.ad53xx_cmd_write_ch(
+                ch,
+                self._voltage_to_mu(v),
+                artiq.coredevice.ad53xx.AD53XX_CMD_DATA
+            ) << 8))
+            for v, ch in zip(vs, chs)
+        ]
 
     @host_only
     def solution_to_mu(self, solution: _ZOTINO_SOLUTION_T) -> _ZOTINO_SOLUTION_MU_T:

@@ -128,7 +128,7 @@ class TimeResolvedContext(DaxModule):
     _plot_time_key: str
     _plot_group: str
 
-    def build(self, *,  # type: ignore[override]
+    def build(self, *,
               default_dataset_key: typing.Optional[str] = None,
               plot_base_key: str = 'dax',
               plot_group_base_key: typing.Optional[str] = None) -> None:
@@ -791,8 +791,10 @@ class TimeResolvedAnalyzer:
                 ax.plot(x_values, y, label=label, **kwargs)
 
             # Plot formatting
-            ax.set_xlabel(x_label)
-            ax.set_ylabel(y_label)
+            if x_label is not None:
+                ax.set_xlabel(x_label)
+            if y_label is not None:
+                ax.set_ylabel(y_label)
             ax.ticklabel_format(axis='x', scilimits=(0, 10))
             ax.legend(loc=legend_loc)
 

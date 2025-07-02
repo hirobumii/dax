@@ -4,7 +4,6 @@
 
 import typing
 import numpy as np
-import warnings
 
 from artiq.language.core import kernel, portable, host_only, delay, delay_mu, at_mu, now_mu
 from artiq.language.units import us, ms, dB
@@ -196,16 +195,14 @@ class CPLD(DaxSimDevice):
     def set_att_mu(self, channel: TInt32, att: TInt32):
         assert 0 <= channel < _NUM_CHANNELS, 'Channel out of range'
         assert 0 <= att <= 255, 'Attenuation mu out of range'
-        a = self.att_reg & ~(0xff << (channel * 8))
+        # Suppress numpy int32 overflow error by using intermediate larger type
+        a = self.att_reg & ~np.int32(np.int64(0xff) << (channel * 8))
         a |= att << (channel * 8)
         self.set_all_att_mu(a)
 
     def _set_all_att_mu(self, att_reg: TInt32):
-        # Suppress numpy warning about overflowing int32 conversion.
-        # See https://gitlab.com/duke-artiq/dax/-/issues/141#note_1416544123
-        with warnings.catch_warnings():
-            warnings.simplefilter('ignore', category=DeprecationWarning)
-            self.att_reg = np.int32(att_reg)
+        # Suppress numpy int32 overflow error by using intermediate larger type
+        self.att_reg = np.int32(np.uint32(att_reg))
         self._att_reg = [_mu_to_att(att_reg >> (i * 8)) for i in range(4)]
         self._update_att()
 
@@ -217,7 +214,8 @@ class CPLD(DaxSimDevice):
     def set_att(self, channel: TInt32, att: TFloat):
         assert 0 <= channel < _NUM_CHANNELS, 'Channel out of range'
         # Update register
-        a = self.att_reg & ~(0xff << (channel * 8))
+        # Suppress numpy int32 overflow error by using intermediate larger type
+        a = self.att_reg & ~np.int32(np.int64(0xff) << (channel * 8))
         a |= _att_to_mu(att) << (channel * 8)
         self.att_reg = np.int32(a)
         # Handle signals

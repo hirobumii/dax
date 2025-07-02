@@ -8,12 +8,14 @@ import artiq.language.units
 
 from dax.util.artiq_version import ARTIQ_MAJOR_VERSION
 
-__all__ = ['time_to_str', 'str_to_time',
-           'freq_to_str', 'str_to_freq',
-           'volt_to_str', 'str_to_volt',
-           'ampere_to_str', 'str_to_ampere',
-           'watt_to_str', 'str_to_watt',
-           'UnitsFormatter']
+__all__ = [
+    'time_to_str', 'str_to_time',
+    'freq_to_str', 'str_to_freq',
+    'volt_to_str', 'str_to_volt',
+    'ampere_to_str', 'str_to_ampere',
+    'watt_to_str', 'str_to_watt',
+    'UnitsFormatter',
+]
 
 _R_T = typing.Union[int, float, np.int32, np.int64]  # Real number type
 
@@ -152,7 +154,7 @@ class UnitsFormatter(string.Formatter):
         assert isinstance(precision, int) and precision >= 0, 'Precision must be equal or greater than zero'
         self._precision = precision
 
-    def convert_field(self, value: typing.Any, conversion: str) -> typing.Any:
+    def convert_field(self, value: typing.Any, conversion: typing.Optional[str]) -> typing.Any:
         if conversion in self._CONVERSIONS:
             return self._CONVERSIONS[conversion](value, precision=self._precision)
         else:

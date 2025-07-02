@@ -10,7 +10,7 @@ import types
 import numpy as np
 
 from artiq import __version__ as _artiq_version
-from artiq.language.types import TStr
+from artiq.language.types import TNone, TStr
 import artiq.language.core
 import artiq.language.environment
 import artiq.master.worker_db
@@ -220,8 +220,8 @@ class DaxHasKey(DaxBase, abc.ABC):
 
     # noinspection PyTypeHints
     @artiq.language.core.rpc(flags={'async'})
-    def set_dataset_sys(self, key, value, *,
-                        archive=True, data_store=True):  # type: (str, typing.Any, bool, bool) -> None
+    def set_dataset_sys(self, key: str, value: typing.Any, *,
+                        archive: bool = True, data_store: bool = True) -> TNone:
         """Sets the contents of a system dataset.
 
         :param key: The key of the system dataset
@@ -253,8 +253,8 @@ class DaxHasKey(DaxBase, abc.ABC):
 
     # noinspection PyTypeHints
     @artiq.language.core.rpc(flags={'async'})
-    def mutate_dataset_sys(self, key, index, value, *,
-                           data_store=True):  # type: (str, typing.Any, typing.Any, bool) -> None
+    def mutate_dataset_sys(self, key: str, index: typing.Any, value: typing.Any, *,
+                           data_store: bool = True) -> TNone:
         """Mutate an existing system dataset at the given index.
 
         :param key: The key of the system dataset
@@ -280,8 +280,8 @@ class DaxHasKey(DaxBase, abc.ABC):
 
     # noinspection PyTypeHints
     @artiq.language.core.rpc(flags={'async'})
-    def append_to_dataset_sys(self, key, value, *,
-                              data_store=True):  # type: (str, typing.Any, bool) -> None
+    def append_to_dataset_sys(self, key: str, value: typing.Any, *,
+                              data_store: bool = True) -> TNone:
         """Append a value to a system dataset.
 
         :param key: The key of the system dataset
@@ -1530,7 +1530,7 @@ class DaxDataStore:
         self._logger = logging.getLogger(f'{self.__module__}.{self.__class__.__name__}')
 
     @artiq.language.core.rpc(flags={'async'})
-    def set(self, key, value):  # type: (str, typing.Any) -> None
+    def set(self, key: str, value: typing.Any) -> TNone:
         """Write a key-value into the data store.
 
         :param key: The key of the value
@@ -1539,7 +1539,7 @@ class DaxDataStore:
         self._logger.debug(f'Set key "{key}" to value: "{value}"')
 
     @artiq.language.core.rpc(flags={'async'})
-    def mutate(self, key, index, value):  # type: (str, typing.Any, typing.Any) -> None
+    def mutate(self, key: str, index: typing.Any, value: typing.Any) -> TNone:
         """Mutate a specific index of a key-value in the data store.
 
         :param key: The key of the value
@@ -1549,7 +1549,7 @@ class DaxDataStore:
         self._logger.debug(f'Mutate key "{key}"[{index}] to value "{value}"')
 
     @artiq.language.core.rpc(flags={'async'})
-    def append(self, key, value):  # type: (str, typing.Any) -> None
+    def append(self, key: str, value: typing.Any) -> TNone:
         """Append a value to a key-value in the data store.
 
         :param key: The key of the value
@@ -1635,14 +1635,14 @@ class DaxDataStoreInfluxDb(DaxDataStore):
             self._base_fields['git_dirty'] = repo_info.dirty
 
         # Add expid items to fields if keys do not exist yet and the types are appropriate
-        self._base_fields.update((k, v) for k, v in scheduler.expid.items()
+        self._base_fields.update((k, v) for k, v in scheduler.expid.items()  # type: ignore[misc]
                                  if k not in self._base_fields and isinstance(v, self._FIELD_TYPES))
 
         # Debug message
         self._logger.debug(f'Initialized base fields: {self._base_fields}')
 
     @artiq.language.core.rpc(flags={'async'})
-    def set(self, key, value):  # type: (str, typing.Any) -> None
+    def set(self, key: str, value: typing.Any) -> TNone:
         """Write a key-value into the Influx DB data store.
 
         Lists will be flattened to separate elements with an index since
@@ -1654,7 +1654,7 @@ class DaxDataStoreInfluxDb(DaxDataStore):
 
         if isinstance(value, self._FIELD_TYPES):
             # Write a single point
-            self._write_points([self._make_point(key, value)])
+            self._write_points([self._make_point(key, value)])  # type: ignore[arg-type]
         elif isinstance(value, np.ndarray) and any(np.issubdtype(value.dtype, t) for t in self._NP_FIELD_TYPES):
             # Numpy array
             if value.size:
@@ -1682,7 +1682,7 @@ class DaxDataStoreInfluxDb(DaxDataStore):
             self._logger.warning(f'Could not store value for key "{key}", unsupported value type for value "{value}"')
 
     @artiq.language.core.rpc(flags={'async'})
-    def mutate(self, key, index, value):  # type: (str, typing.Any, typing.Any) -> None
+    def mutate(self, key: str, index: typing.Any, value: typing.Any) -> TNone:
         """Mutate a specified index of a key-value in the Influx DB data store.
 
         List structures are not supported by Influx DB and are emulated by using indices.
@@ -1698,7 +1698,7 @@ class DaxDataStoreInfluxDb(DaxDataStore):
         if isinstance(value, self._FIELD_TYPES):
             if isinstance(index, (int, np.int32, np.int64)):
                 # One-dimensional index
-                self._write_points([self._make_point(key, value, index=index)])
+                self._write_points([self._make_point(key, value, index=index)])  # type: ignore[arg-type]
             else:
                 # Non-integer index is not supported, do not raise but warn user instead
                 self._logger.warning(f'Could not mutate value for key "{key}", index "{index}" not supported')
@@ -1707,7 +1707,7 @@ class DaxDataStoreInfluxDb(DaxDataStore):
             self._logger.warning(f'Could not mutate value for key "{key}", unsupported value type for value "{value}"')
 
     @artiq.language.core.rpc(flags={'async'})
-    def append(self, key, value):  # type: (str, typing.Any) -> None
+    def append(self, key: str, value: typing.Any) -> TNone:
         """Append a value to a key-value in the Influx DB data store.
 
         List structures are not supported by Influx DB and are emulated by using indices.
@@ -1723,7 +1723,7 @@ class DaxDataStoreInfluxDb(DaxDataStore):
             index = self._index_table.get(key)
             if index is not None:
                 # Write a single point
-                self._write_points([self._make_point(key, value, index=index)])
+                self._write_points([self._make_point(key, value, index=index)])  # type: ignore[arg-type]
                 # Update the index table
                 self._index_table[key] += 1
             else:

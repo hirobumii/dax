@@ -63,7 +63,7 @@ class ProgramClient(DaxClient, Experiment):
     _data_context: dax.interfaces.data_context.DataContextInterface
     _program: Experiment
 
-    def build(self, *, managers: typing.Any) -> None:  # type: ignore[override]
+    def build(self, *, managers: typing.Any) -> None:
         assert isinstance(self.DEFAULT_OPERATION_KEY, str) or self.DEFAULT_OPERATION_KEY is NoDefault, \
             'Default operation interface key must be a string or NoDefault'
         assert isinstance(self.DEFAULT_DATA_CONTEXT_KEY, str) or self.DEFAULT_DATA_CONTEXT_KEY is NoDefault, \
@@ -76,11 +76,11 @@ class ProgramClient(DaxClient, Experiment):
 
         # Search for interfaces
         self._operation_interfaces = self.registry.search_interfaces(
-            dax.interfaces.operation.OperationInterface)  # type: ignore[misc]
+            dax.interfaces.operation.OperationInterface)  # type: ignore[type-abstract]
         if not self._operation_interfaces:
             raise LookupError('No operation interfaces available')
         self._data_context_interfaces = self.registry.search_interfaces(
-            dax.interfaces.data_context.DataContextInterface)  # type: ignore[misc]
+            dax.interfaces.data_context.DataContextInterface)  # type: ignore[type-abstract]
         if not self._data_context_interfaces:
             raise LookupError('No data context interfaces available')
 

@@ -28,7 +28,7 @@ class CpldInitModule(DaxModule):
     _interval: float
     _init_kernel: bool
 
-    def build(self, *,  # type: ignore[override]
+    def build(self, *,
               interval: float = 5 * us, check_registered_devices: bool = True, init_kernel: bool = True) -> None:
         """Build the CPLD initialization module.
 
@@ -67,7 +67,7 @@ class CpldInitModule(DaxModule):
 
         if not self.cpld:
             # Disable CPLD initialization kernel if there are no devices
-            self.init_kernel = self._nop  # type: ignore[assignment]
+            self.init_kernel = self._nop  # type: ignore[method-assign]
             self.logger.debug('Initialization kernel disabled due to the lack of CPLD devices')
 
     def init(self, *, force: bool = False) -> None:

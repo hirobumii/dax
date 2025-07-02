@@ -11,7 +11,7 @@ class _TestSystem(DaxSystem):
     CORE_LOG_KEY = None
     DAX_INFLUX_DB_KEY = None
 
-    def build(self, num_beams) -> None:  # type: ignore[override]
+    def build(self, num_beams) -> None:
         super(_TestSystem, self).build()
         self.m = BeamManager(self, 'beam_manager', num_beams=num_beams)
 

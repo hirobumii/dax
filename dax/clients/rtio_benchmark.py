@@ -2,6 +2,7 @@ import numpy as np
 
 from dax.experiment import *
 from dax.modules.rtio_benchmark import RtioBenchmarkModule, RtioLoopBenchmarkModule
+from dax.util.artiq_version import number_value_kwargs
 import dax.util.units
 
 __all__ = ['RtioBenchmarkEventThroughput', 'RtioBenchmarkEventBurst', 'RtioBenchmarkDmaThroughput',
@@ -17,12 +18,12 @@ class RtioBenchmarkEventThroughput(DaxClient, Experiment):
         # Arguments
         time_kwargs = {'unit': 'ns', 'scale': 1, 'step': 1, 'ndecimals': 0}
         number_kwargs = {'scale': 1, 'step': 1, 'ndecimals': 0}
-        self.setattr_argument('period_min', NumberValue(200, min=1, **time_kwargs))
-        self.setattr_argument('period_max', NumberValue(800, min=1, **time_kwargs))
-        self.setattr_argument('period_step', NumberValue(1, min=1, **time_kwargs))
-        self.setattr_argument('num_samples', NumberValue(5, min=1, **number_kwargs))
-        self.setattr_argument('num_events', NumberValue(100000, min=1000, **number_kwargs))
-        self.setattr_argument('no_underflow_cutoff', NumberValue(5, min=1, **number_kwargs))
+        self.setattr_argument('period_min', NumberValue(200, **number_value_kwargs(min=1, **time_kwargs)))
+        self.setattr_argument('period_max', NumberValue(800, **number_value_kwargs(min=1, **time_kwargs)))
+        self.setattr_argument('period_step', NumberValue(1, **number_value_kwargs(min=1, **time_kwargs)))
+        self.setattr_argument('num_samples', NumberValue(5, **number_value_kwargs(min=1, **number_kwargs)))
+        self.setattr_argument('num_events', NumberValue(100000, **number_value_kwargs(min=1000, **number_kwargs)))
+        self.setattr_argument('no_underflow_cutoff', NumberValue(5, **number_value_kwargs(min=1, **number_kwargs)))
 
         # Obtain RTIO benchmark module
         self.rtio_bench = self.registry.find_module(RtioBenchmarkModule)
@@ -61,13 +62,13 @@ class RtioBenchmarkEventBurst(DaxClient, Experiment):
         # Arguments
         number_kwargs = {'scale': 1, 'step': 1, 'ndecimals': 0}
         time_kwargs = {'unit': 'ns', 'scale': 1, 'step': 1, 'ndecimals': 0}
-        self.setattr_argument('num_events_min', NumberValue(1000, min=1, **number_kwargs))
-        self.setattr_argument('num_events_max', NumberValue(100000, min=1, **number_kwargs))
-        self.setattr_argument('num_events_step', NumberValue(100, min=1, **number_kwargs))
-        self.setattr_argument('num_samples', NumberValue(5, min=1, **number_kwargs))
-        self.setattr_argument('period_step', NumberValue(1, min=1, **time_kwargs))
-        self.setattr_argument('no_underflow_cutoff', NumberValue(5, min=1, **number_kwargs))
-        self.setattr_argument('num_step_cutoff', NumberValue(5, min=0, **number_kwargs))
+        self.setattr_argument('num_events_min', NumberValue(1000, **number_value_kwargs(min=1, **number_kwargs)))
+        self.setattr_argument('num_events_max', NumberValue(100000, **number_value_kwargs(min=1, **number_kwargs)))
+        self.setattr_argument('num_events_step', NumberValue(100, **number_value_kwargs(min=1, **number_kwargs)))
+        self.setattr_argument('num_samples', NumberValue(5, **number_value_kwargs(min=1, **number_kwargs)))
+        self.setattr_argument('period_step', NumberValue(1, **number_value_kwargs(min=1, **time_kwargs)))
+        self.setattr_argument('no_underflow_cutoff', NumberValue(5, **number_value_kwargs(min=1, **number_kwargs)))
+        self.setattr_argument('num_step_cutoff', NumberValue(5, **number_value_kwargs(min=0, **number_kwargs)))
 
         # Obtain RTIO benchmark module
         self.rtio_bench = self.registry.find_module(RtioBenchmarkModule)
@@ -99,12 +100,12 @@ class RtioBenchmarkDmaThroughput(DaxClient, Experiment):
         # Arguments
         time_kwargs = {'unit': 'ns', 'scale': 1, 'step': 1, 'ndecimals': 0}
         number_kwargs = {'scale': 1, 'step': 1, 'ndecimals': 0}
-        self.setattr_argument('period_min', NumberValue(1000, min=1, **time_kwargs))
-        self.setattr_argument('period_max', NumberValue(5000, min=1, **time_kwargs))
-        self.setattr_argument('period_step', NumberValue(100, min=1, **time_kwargs))
-        self.setattr_argument('num_samples', NumberValue(5, min=1, **number_kwargs))
-        self.setattr_argument('num_events', NumberValue(100000, min=1000, **number_kwargs))
-        self.setattr_argument('no_underflow_cutoff', NumberValue(5, min=1, **number_kwargs))
+        self.setattr_argument('period_min', NumberValue(1000, **number_value_kwargs(min=1, **time_kwargs)))
+        self.setattr_argument('period_max', NumberValue(5000, **number_value_kwargs(min=1, **time_kwargs)))
+        self.setattr_argument('period_step', NumberValue(100, **number_value_kwargs(min=1, **time_kwargs)))
+        self.setattr_argument('num_samples', NumberValue(5, **number_value_kwargs(min=1, **number_kwargs)))
+        self.setattr_argument('num_events', NumberValue(100000, **number_value_kwargs(min=1000, **number_kwargs)))
+        self.setattr_argument('no_underflow_cutoff', NumberValue(5, **number_value_kwargs(min=1, **number_kwargs)))
 
         # Obtain RTIO benchmark module
         self.rtio_bench = self.registry.find_module(RtioBenchmarkModule)
@@ -143,11 +144,11 @@ class RtioBenchmarkLatencyCoreRtio(DaxClient, Experiment):
         # Arguments
         time_kwargs = {'unit': 'ns', 'scale': 1, 'step': 1, 'ndecimals': 0}
         number_kwargs = {'scale': 1, 'step': 1, 'ndecimals': 0}
-        self.setattr_argument('latency_min', NumberValue(250, min=1, **time_kwargs))
-        self.setattr_argument('latency_max', NumberValue(2000, min=1, **time_kwargs))
-        self.setattr_argument('latency_step', NumberValue(10, min=1, **time_kwargs))
-        self.setattr_argument('num_samples', NumberValue(5, min=1, **number_kwargs))
-        self.setattr_argument('no_underflow_cutoff', NumberValue(5, min=1, **number_kwargs))
+        self.setattr_argument('latency_min', NumberValue(250, **number_value_kwargs(min=1, **time_kwargs)))
+        self.setattr_argument('latency_max', NumberValue(2000, **number_value_kwargs(min=1, **time_kwargs)))
+        self.setattr_argument('latency_step', NumberValue(10, **number_value_kwargs(min=1, **time_kwargs)))
+        self.setattr_argument('num_samples', NumberValue(5, **number_value_kwargs(min=1, **number_kwargs)))
+        self.setattr_argument('no_underflow_cutoff', NumberValue(5, **number_value_kwargs(min=1, **number_kwargs)))
 
         # Obtain RTIO benchmark module
         self.rtio_bench = self.registry.find_module(RtioBenchmarkModule)
@@ -178,8 +179,8 @@ class RtioBenchmarkInputBufferSize(DaxClient, Experiment):
     def build(self):
         # Arguments
         number_kwargs = {'scale': 1, 'step': 1, 'ndecimals': 0}
-        self.setattr_argument('min_events', NumberValue(1, min=1, **number_kwargs))
-        self.setattr_argument('max_events', NumberValue(5000, min=1, **number_kwargs))
+        self.setattr_argument('min_events', NumberValue(1, **number_value_kwargs(min=1, **number_kwargs)))
+        self.setattr_argument('max_events', NumberValue(5000, **number_value_kwargs(min=1, **number_kwargs)))
 
         # Obtain RTIO benchmark module
         self.rtio_bench = self.registry.find_module(RtioLoopBenchmarkModule)
@@ -208,7 +209,7 @@ class RtioBenchmarkLatencyRtioCore(DaxClient, Experiment):
     def build(self):
         # Arguments
         number_kwargs = {'scale': 1, 'step': 1, 'ndecimals': 0}
-        self.setattr_argument('num_samples', NumberValue(100, min=1, **number_kwargs))
+        self.setattr_argument('num_samples', NumberValue(100, **number_value_kwargs(min=1, **number_kwargs)))
 
         # Obtain RTIO benchmark module
         self.rtio_bench = self.registry.find_module(RtioLoopBenchmarkModule)
@@ -232,11 +233,11 @@ class RtioBenchmarkLatencyRtt(DaxClient, Experiment):
         # Arguments
         time_kwargs = {'unit': 'ns', 'scale': 1, 'step': 1, 'ndecimals': 0}
         number_kwargs = {'scale': 1, 'step': 1, 'ndecimals': 0}
-        self.setattr_argument('latency_min', NumberValue(1000, min=1, **time_kwargs))
-        self.setattr_argument('latency_max', NumberValue(3000, min=1, **time_kwargs))
-        self.setattr_argument('latency_step', NumberValue(1, min=1, **time_kwargs))
-        self.setattr_argument('num_samples', NumberValue(5, min=1, **number_kwargs))
-        self.setattr_argument('no_underflow_cutoff', NumberValue(5, min=1, **number_kwargs))
+        self.setattr_argument('latency_min', NumberValue(1000, **number_value_kwargs(min=1, **time_kwargs)))
+        self.setattr_argument('latency_max', NumberValue(3000, **number_value_kwargs(min=1, **time_kwargs)))
+        self.setattr_argument('latency_step', NumberValue(1, **number_value_kwargs(min=1, **time_kwargs)))
+        self.setattr_argument('num_samples', NumberValue(5, **number_value_kwargs(min=1, **number_kwargs)))
+        self.setattr_argument('no_underflow_cutoff', NumberValue(5, **number_value_kwargs(min=1, **number_kwargs)))
 
         # Obtain RTIO benchmark module
         self.rtio_bench = self.registry.find_module(RtioLoopBenchmarkModule)

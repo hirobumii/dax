@@ -63,11 +63,11 @@
         "src-pythonparser": "src-pythonparser"
       },
       "locked": {
-        "lastModified": 1748941784,
-        "narHash": "sha256-Db4fBNDdX5UkcjmKVrN8URpKOrGYKa9Aw1tmuDqY+Cs=",
+        "lastModified": 1753272138,
+        "narHash": "sha256-pJTWSMgKJbojubFJCTMEbIFB1fVhKtD4phclss9EUUA=",
         "ref": "release-8",
-        "rev": "18813c68289d4aeb87b42a149f2b109293d20b86",
-        "revCount": 9011,
+        "rev": "03d5e9867d3f5ff3d8523c7f12883059637f3efc",
+        "revCount": 9012,
         "type": "git",
         "url": "https://github.com/m-labs/artiq.git"
       },
@@ -118,11 +118,11 @@
         "systems": "systems_3"
       },
       "locked": {
-        "lastModified": 1705309234,
-        "narHash": "sha256-uNRRNRKmJyCRC/8y1RqBkqWBLM034y4qN7EprSdmgyA=",
+        "lastModified": 1731533236,
+        "narHash": "sha256-l0KFg5HjrsfsO/JpG+r7fRrqm12kzFHyUHqHCVpMMbI=",
         "owner": "numtide",
         "repo": "flake-utils",
-        "rev": "1ef2e671c3b0c19053962c07dbda38332dcebf26",
+        "rev": "11707dc2f618dd54ca8739b309ec4fc024de578b",
         "type": "github"
       },
       "original": {
@@ -324,11 +324,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1718374915,
-        "narHash": "sha256-XBB+9VPF8njZzqMrOaWlqlbf+NrnnDIvfVsiig2TPvc=",
+        "lastModified": 1753288079,
+        "narHash": "sha256-zBk1lsYg9LORVlL3st+/F/o6Hx6dWheMY+7tCVJMqTI=",
         "ref": "refs/heads/master",
-        "rev": "c3cf4be6bf6b1a42fc57eecd5afebb0beddfb02a",
-        "revCount": 300,
+        "rev": "a097aa3d3b83c730f0cb5a4d767076408e9b8e85",
+        "revCount": 302,
         "type": "git",
         "url": "https://gitlab.com/duke-artiq/trap-dac-utils.git"
       },
